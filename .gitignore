@@ -22,6 +22,7 @@ dataset/data.yaml
 runs/
 training/runs/
 results/
+demo_fallback.mp4
 
 # Godot
 godot_hud/.godot/
