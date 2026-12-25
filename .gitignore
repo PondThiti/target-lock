@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Datasets and model artifacts (never commit raw data or weights)
+dataset/raw/*
+!dataset/raw/.gitkeep
+dataset/splits/
+dataset/images/
+dataset/labels/
+dataset/data.yaml
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+runs/
+training/runs/
+results/
+
+# Godot
+godot_hud/.godot/
+godot_hud/*.import
+*.export_presets.cfg
+
+# Secrets and local environment
+.env
+.env.*
+secrets.*
+secrets/
+*.pem
+*.key
+wifi_config.h
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,15 @@
+# Core runtime & test utilities (already works for mock bridge + unit tests)
+numpy>=1.26
+opencv-python>=4.9
+pillow>=10.0
+PyYAML>=6.0
+jsonschema>=4.20
+
+# Hardware serial relay (install before real ESP32 testing)
+pyserial>=3.5
+
+# Training & YOLO26 inference (install with CUDA PyTorch on RTX 4050 before S4)
+ultralytics>=8.4.0
+
+# Optional test runner (standard `python -m unittest` also runs all tests)
+pytest>=8.0
