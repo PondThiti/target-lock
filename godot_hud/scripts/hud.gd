@@ -403,7 +403,7 @@ func _draw_status_panels(vp: Vector2, font: Font) -> void:
 		)
 
 	# Bottom hint bar.
-	var hint: String = "[SPACE / LEFT CLICK] FIRE   |   LOCK: CONF >= 60% FOR 1.00s   |   UDP IN :%d / OUT :%d" % [
+	var hint: String = "[SPACE / LEFT CLICK] FIRE   |   LOCK: CONF >= 60%% FOR 1.00s   |   UDP IN :%d / OUT :%d" % [
 		listen_port, target_port
 	]
 	var hw: float = font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x

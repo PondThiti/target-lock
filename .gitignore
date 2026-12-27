@@ -44,3 +44,9 @@ wifi_config.h
 Thumbs.db
 .vscode/
 .idea/
+
+# Windows Launcher binary & runtime logs (rebuild via scripts/build_launcher.ps1)
+/TargetLockDemo.exe
+launcher_crash.log
+launcher_selftest.log
+*.tmp.log

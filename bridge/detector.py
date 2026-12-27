@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from .godot_source import (
@@ -10,6 +11,8 @@ from .godot_source import (
     GodotFrameReceiver,
 )
 from .protocol import VALID_CLASSES
+
+logger = logging.getLogger(__name__)
 
 WAIT_FOR_FRAME: Any = object()
 
@@ -297,6 +300,7 @@ class GodotYoloDetector:
             )
             helper._model = YOLO(self.weights)
             self._yolo_helper = helper
+            logger.info("YOLO model ready: %s (conf=%.2f)", self.weights, self.conf)
 
     def next_detections(self) -> Any:
         self._ensure_open()
