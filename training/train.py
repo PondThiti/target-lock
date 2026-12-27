@@ -9,10 +9,14 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, Optional, Tuple
+
+DEFAULT_WORKERS: int = 0 if os.name == "nt" else 4
+DEFAULT_BATCH: int = 8
 
 
 def _require_ultralytics():
@@ -87,14 +91,14 @@ def run_train(
     epochs: int = 100,
     patience: int = 20,
     save_period: int = 5,
-    batch: int = 16,
+    batch: int = DEFAULT_BATCH,
     project: str | Path = "training/runs",
     name: str = "yolo26n_custom",
     seed: int = 42,
     resume: bool = False,
     weights: Optional[str | Path] = None,
     device: str = "",
-    workers: int = 4,
+    workers: int = DEFAULT_WORKERS,
 ) -> Dict[str, object]:
     """Train or resume YOLO26 and write ``train_summary.json`` into the run folder."""
     torch_mod, YOLO = _require_ultralytics()
@@ -134,14 +138,16 @@ def run_train(
         used_model = model_name
 
     duration_sec = round(time.perf_counter() - t0, 2)
-    save_dir = Path(getattr(getattr(model, "trainer", None), "save_dir", Path(project) / name))
+    trainer_save_dir = getattr(getattr(model, "trainer", None), "save_dir", None)
+    save_dir = Path(trainer_save_dir) if trainer_save_dir else (Path(project).resolve() / name)
     best_pt = save_dir / "weights" / "best.pt"
     last_pt = save_dir / "weights" / "last.pt"
 
     val_metrics: Dict[str, Optional[float]] = {}
-    if results is not None and hasattr(results, "box"):
-        val_metrics["mAP50"] = round(float(results.box.map50), 5)
-        val_metrics["mAP50_95"] = round(float(results.box.map), 5)
+    box_metrics = getattr(results, "box", None) if results is not None else None
+    if box_metrics is not None:
+        val_metrics["mAP50"] = round(float(box_metrics.map50), 5)
+        val_metrics["mAP50_95"] = round(float(box_metrics.map), 5)
     last_csv = _read_last_results_row(save_dir)
 
     summary: Dict[str, object] = {
@@ -181,14 +187,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--epochs", type=int, default=100, help="Maximum training epochs")
     parser.add_argument("--patience", type=int, default=20, help="Early stopping patience")
     parser.add_argument("--save-period", type=int, default=5, help="Checkpoint save period (epochs)")
-    parser.add_argument("--batch", type=int, default=16, help="Batch size")
+    parser.add_argument(
+        "--batch",
+        type=int,
+        default=DEFAULT_BATCH,
+        help="Batch size (default 8 for 6GB VRAM safety on RTX 4050)",
+    )
     parser.add_argument("--project", default="training/runs", help="Persistent output project dir")
     parser.add_argument("--name", default="yolo26n_custom", help="Run folder name under --project")
     parser.add_argument("--seed", type=int, default=42, help="Deterministic random seed")
     parser.add_argument("--resume", action="store_true", help="Resume training from last.pt or --weights")
     parser.add_argument("--weights", default=None, help="Explicit checkpoint path for --resume")
     parser.add_argument("--device", default="", help="CUDA device id (e.g. '0') or 'cpu' (default: auto)")
-    parser.add_argument("--workers", type=int, default=4, help="DataLoader worker count")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=DEFAULT_WORKERS,
+        help="DataLoader worker count (0 on Windows to avoid spawn/paging errors)",
+    )
     return parser
 
 

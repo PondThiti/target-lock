@@ -16,7 +16,7 @@ import time
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import yaml
@@ -25,6 +25,8 @@ CLASS_NAMES: List[str] = ["bottle", "cup", "cell phone"]
 COCO_TO_DATASET: Dict[int, int] = {39: 0, 41: 1, 67: 2}
 DATASET_TO_COCO: Dict[int, int] = {0: 39, 1: 41, 2: 67}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+DEFAULT_WORKERS: int = 0 if os.name == "nt" else 4
+DEFAULT_BATCH: int = 8
 
 
 def map_coco_id(coco_id: int) -> Optional[int]:
@@ -119,7 +121,7 @@ def count_gt_boxes(images: List[Path], labels_dir: Path) -> Dict[str, int]:
 def _prepare_coco_temp_dataset(
     images: List[Path],
     labels_dir: Path,
-    model_names: Dict[int, str],
+    model_names: Mapping[int, str] | Sequence[str],
     tmp_root: Path,
 ) -> Path:
     tmp_imgs = tmp_root / "test" / "images"
@@ -147,7 +149,10 @@ def _prepare_coco_temp_dataset(
                 remapped.append(mapped)
         dst_lbl.write_text("\n".join(remapped) + ("\n" if remapped else ""), encoding="utf-8")
 
-    names_dict = {int(k): str(v) for k, v in model_names.items()}
+    if isinstance(model_names, Mapping):
+        names_dict = {int(k): str(v) for k, v in model_names.items()}
+    else:
+        names_dict = {idx: str(v) for idx, v in enumerate(model_names)}
     tmp_yaml = tmp_root / "baseline_coco.yaml"
     cfg = {
         "path": tmp_root.resolve().as_posix(),
@@ -260,9 +265,10 @@ def evaluate(
     weights: Optional[str | Path] = None,
     baseline_model: str = "yolo26n.pt",
     imgsz: int = 640,
-    batch: int = 16,
+    batch: int = DEFAULT_BATCH,
     fps_conf: float = 0.25,
     device: str = "",
+    workers: int = DEFAULT_WORKERS,
     output_path: Optional[str | Path] = None,
 ) -> Dict[str, object]:
     """Run YOLO26 evaluation on ``split`` and optionally save JSON metrics."""
@@ -295,6 +301,7 @@ def evaluate(
                 imgsz=imgsz,
                 batch=batch,
                 device=resolved_device,
+                workers=workers,
                 classes=filter_classes,
                 plots=False,
                 verbose=False,
@@ -312,6 +319,7 @@ def evaluate(
             imgsz=imgsz,
             batch=batch,
             device=resolved_device,
+            workers=workers,
             plots=False,
             verbose=False,
         )
@@ -371,9 +379,20 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--weights", default=None, help="Path to fine-tuned .pt weights")
     parser.add_argument("--baseline-model", default="yolo26n.pt", help="Pretrained baseline checkpoint")
     parser.add_argument("--imgsz", type=int, default=640, help="Evaluation image size")
-    parser.add_argument("--batch", type=int, default=16, help="Validation batch size")
+    parser.add_argument(
+        "--batch",
+        type=int,
+        default=DEFAULT_BATCH,
+        help="Validation batch size (default 8 for 6GB VRAM safety on RTX 4050)",
+    )
     parser.add_argument("--fps-conf", type=float, default=0.25, help="Confidence threshold for FPS benchmark")
     parser.add_argument("--device", default="", help="CUDA device id (e.g. '0') or 'cpu' (default: auto)")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=DEFAULT_WORKERS,
+        help="Validation DataLoader worker count (0 on Windows to avoid spawn/paging errors)",
+    )
     parser.add_argument("--output", default="results/eval.json", help="Output JSON metrics file")
     return parser
 
@@ -390,6 +409,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         batch=args.batch,
         fps_conf=args.fps_conf,
         device=args.device,
+        workers=args.workers,
         output_path=args.output,
     )
     print(f"Evaluation complete ({result['mode']}: {result['model']}) on {result['split']} ({result['num_images']} imgs)")

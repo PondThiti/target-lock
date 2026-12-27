@@ -2,22 +2,28 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 import yaml
 
-from training.errors import build_error_contact_sheet, score_image_errors
+from training.errors import _resolve_split_paths, build_error_contact_sheet, score_image_errors
 from training.eval import (
     CLASS_NAMES,
     COCO_TO_DATASET,
     DATASET_TO_COCO,
     _prepare_coco_temp_dataset,
+    build_parser as build_eval_parser,
     map_coco_id,
     remap_label_line_to_coco,
+    resolve_split_paths,
 )
+from training.split import run_split
+from training.train import build_parser as build_train_parser
 
 
 class TestTrainingHelpers(unittest.TestCase):
@@ -105,6 +111,53 @@ class TestTrainingHelpers(unittest.TestCase):
             with Image.open(out) as rendered:
                 self.assertGreater(rendered.width, 0)
                 self.assertGreater(rendered.height, 0)
+
+    def test_split_data_yaml_compatible_with_eval_and_errors_resolvers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw_dir = root / "raw"
+            raw_dir.mkdir()
+            labels_dir = raw_dir / "labels"
+            labels_dir.mkdir()
+
+            seed = 10
+            for env in ("envA", "envB", "envC"):
+                for sess_idx in (1, 2):
+                    seed += 1
+                    stem = f"{env}_s{sess_idx:02d}_0001"
+                    rng = np.random.default_rng(seed)
+                    grid = rng.integers(0, 256, size=(8, 8, 3), dtype=np.uint8)
+                    Image.fromarray(grid, mode="RGB").resize((64, 64), Image.NEAREST).save(
+                        raw_dir / f"{stem}.jpg", format="JPEG"
+                    )
+                    (labels_dir / f"{stem}.txt").write_text(
+                        "0 0.500000 0.500000 0.300000 0.400000\n", encoding="utf-8"
+                    )
+
+            splits_dir = root / "dataset" / "splits"
+            yaml_path = root / "dataset" / "data.yaml"
+            run_split(raw_dir, splits_dir, yaml_path, seed=42)
+
+            for split in ("train", "val", "test"):
+                eval_imgs, eval_lbls = resolve_split_paths(yaml_path, split=split)
+                err_imgs, err_lbls = _resolve_split_paths(yaml_path, split=split)
+                self.assertEqual(eval_imgs, err_imgs)
+                self.assertEqual(eval_lbls, err_lbls)
+                self.assertTrue(eval_imgs.is_dir())
+                self.assertTrue(eval_lbls.is_dir())
+
+    def test_rtx4050_and_windows_safe_training_eval_defaults(self) -> None:
+        expected_workers = 0 if os.name == "nt" else 4
+        train_args = build_train_parser().parse_args([])
+        self.assertEqual(train_args.imgsz, 640)
+        self.assertEqual(train_args.batch, 8)
+        self.assertEqual(train_args.save_period, 5)
+        self.assertEqual(train_args.workers, expected_workers)
+
+        eval_args = build_eval_parser().parse_args(["--baseline"])
+        self.assertEqual(eval_args.imgsz, 640)
+        self.assertEqual(eval_args.batch, 8)
+        self.assertEqual(eval_args.workers, expected_workers)
 
 
 if __name__ == "__main__":
