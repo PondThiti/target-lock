@@ -32,18 +32,23 @@ CLASS_ALIASES: Dict[str, int] = {
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 SPLIT_NAMES = ("train", "val", "test")
 _LS_HEX_PREFIX_RE = re.compile(r"^[0-9a-fA-F]{8}-")
+_ENV_SESSION_RE = re.compile(r"^([A-Za-z][A-Za-z0-9]*_s\d+)_", re.IGNORECASE)
 
 
 def extract_session_id(filename: str) -> str:
-    """Extract capture session prefix before '_' from an image filename.
+    """Extract capture session identifier from an image filename.
 
-    Strips an optional Label Studio 8-hex-character prefix (``a1b2c3d4-``)
-    before splitting on the first underscore.
+    Strips an optional Label Studio 8-hex-character prefix (``a1b2c3d4-``).
+    Recognizes ``<env>_s<NN>_<frame>`` (returning ``<env>_s<NN>``) as well as
+    ``<session>_<frame>`` (returning ``<session>``).
     """
     stem = Path(filename).stem
     cleaned = _LS_HEX_PREFIX_RE.sub("", stem).lstrip("_")
     if not cleaned:
         return stem
+    env_match = _ENV_SESSION_RE.match(cleaned)
+    if env_match:
+        return env_match.group(1)
     if "_" in cleaned:
         prefix = cleaned.split("_", 1)[0]
         return prefix if prefix else cleaned
@@ -170,25 +175,42 @@ def load_class_remap(raw_dir: Path) -> Dict[int, int]:
 def discover_raw_samples(raw_dir: Path) -> List[Tuple[Path, Path | None]]:
     """Discover (image_path, label_path_or_None) pairs from Label Studio export.
 
-    Supports both ``raw/images/`` + ``raw/labels/`` layout and flat ``raw/``.
+    Supports ``raw/images/`` + ``raw/labels/``, flat ``raw/`` images paired with
+    ``raw/labels/`` (common with Label Studio Local Files YOLO exports where the
+    zip's ``images/`` directory is empty), and optional 8-hex Label Studio stem
+    prefixes on either side.
     """
     images_dir = raw_dir / "images"
     labels_dir = raw_dir / "labels"
 
-    if images_dir.is_dir():
-        image_paths = _iter_images(images_dir)
+    sub_images = _iter_images(images_dir) if images_dir.is_dir() else []
+    if sub_images:
+        image_paths = sub_images
         label_search_dir = labels_dir if labels_dir.is_dir() else images_dir
     else:
         image_paths = _iter_images(raw_dir)
         label_search_dir = labels_dir if labels_dir.is_dir() else raw_dir
 
+    # Index label files both by exact stem and by hex-prefix-stripped stem.
+    exact_labels: Dict[str, Path] = {}
+    stripped_labels: Dict[str, List[Path]] = defaultdict(list)
+    if label_search_dir.is_dir():
+        for lbl in sorted(label_search_dir.glob("*.txt")):
+            if lbl.name.lower() == "classes.txt" or not lbl.is_file():
+                continue
+            exact_labels[lbl.stem] = lbl
+            stripped = _LS_HEX_PREFIX_RE.sub("", lbl.stem)
+            stripped_labels[stripped].append(lbl)
+
     samples: List[Tuple[Path, Path | None]] = []
     for img_path in image_paths:
-        lbl_path = label_search_dir / f"{img_path.stem}.txt"
-        if lbl_path.name == "classes.txt" or not lbl_path.exists():
-            samples.append((img_path, None))
-        else:
-            samples.append((img_path, lbl_path))
+        matched: Path | None = exact_labels.get(img_path.stem)
+        if matched is None:
+            stripped_stem = _LS_HEX_PREFIX_RE.sub("", img_path.stem)
+            candidates = stripped_labels.get(stripped_stem, [])
+            if len(candidates) == 1:
+                matched = candidates[0]
+        samples.append((img_path, matched))
     return samples
 
 
