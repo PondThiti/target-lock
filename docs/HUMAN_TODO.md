@@ -1,127 +1,113 @@
 # Remaining Human Steps (`docs/HUMAN_TODO.md`)
 
-Everything that does not require human photos/labels, system software installs, hardware flashing, or GitHub credentials is complete and verified. Complete the steps below, then re-run `/goal` (`GOAL.md`) so the agent resumes automatically from S3 -> S4!
+Everything that does not require human labels, system software installs, hardware flashing, or GitHub credentials is complete and verified. Complete the steps below in order and report outputs back for Phase B final documentation.
 
 ---
 
 ## 1. Install Local Dependencies (One-Time Setup)
 
-### 1A. Python ML + Serial Packages (for local RTX 4050 6GB GPU & ESP32)
+### 1A. Python ML + Serial Packages (for local RTX 4050 6GB GPU & Bare ESP32)
 ```powershell
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
 pip install -r requirements.txt
-python -c "import torch, ultralytics, serial; print('cuda:', torch.cuda.is_available(), 'ultralytics:', ultralytics.__version__)"
+python -c "import torch, ultralytics, serial, pytest; print('cuda:', torch.cuda.is_available(), 'gpu:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'cpu', 'ultralytics:', ultralytics.__version__)"
 ```
-*(After installing `ultralytics`, re-run `python -m unittest discover -s tests -v` to verify `tests/test_model_loading.py` once weights are present.)*
+*(After installing `ultralytics` and `pytest`, run `pytest tests/ -v` or `python -m unittest discover -s tests -v`.)*
 
 ### 1B. Godot 4 (4.2+ Standard Edition)
 1. Download Godot 4.2+ for Windows from https://godotengine.org/download/windows/
 2. Add the folder containing `godot.exe` (or `godot4.exe`) to your Windows `PATH`.
 3. Verify: `godot --version`
 
-### 1C. Arduino IDE or `arduino-cli` + `ESP32Servo` Library
+### 1C. Arduino IDE or `arduino-cli` (Bare ESP32 — Zero External Libraries)
 1. Install Arduino IDE 2.x (https://www.arduino.cc/en/software) or `arduino-cli`.
-2. Add ESP32 board package (`esp32` by Espressif Systems) via Boards Manager.
-3. Install library **`ESP32Servo`** (by Kevin Harrington) via Library Manager.
+2. Add **only** the ESP32 board package (`esp32` by Espressif Systems) via Boards Manager.
+3. No external Arduino libraries (`ESP32Servo`, etc.) are required.
 
 ---
 
-## 2. S3 Data Gate — Collect & Annotate 200–500 Images (M1 / M3)
-Follow `docs/CAPTURE_GUIDE.md` strictly (either real photos OR Godot 4 clean-viewport captures):
-1. **Option A (Godot 4 Clean Capture — recommended for end-to-end Godot alignment)**:
-   ```powershell
-   # Batch randomized 300 clean 640x360 .jpg across envA/envB/envC (12 sessions, 8% empty BG):
-   godot --path godot_hud res://scenes/batch_capture.tscn -- --count 300 --seed 42 --sessions-per-env 4 --empty-ratio 0.08
-   # Or Interactive mode: godot --path godot_hud (WASD+RMB camera, F6 env, F7 session, F8 randomize, F9 shot, F10 auto 0.5s)
-   python -m training.prepare_dataset --raw dataset/raw --verify --expected-size 640 360 --min-sessions 8
-   ```
-2. **Option B (Real Camera Photos)**: Shoot **200–500 photos** across `bottle`, `cup`, `cell phone` + **~10% empty backgrounds** named `<session>_<number>.jpg` (e.g., `deskA_001.jpg`).
-3. Annotate tight bounding boxes manually in **Label Studio** (Local Files -> `dataset/raw` -> `Load Preview` -> `Sync`) using exact class labels: `bottle`, `cup`, `cell phone` (submit empty backgrounds with zero boxes).
-4. Export from Label Studio in **YOLO** format (`.zip`) and merge cleanly into `dataset/raw/`:
-   ```powershell
-   python -m training.prepare_dataset --raw dataset/raw --import-ls path\to\label_studio_yolo.zip --verify
-   ```
-5. Verify image count:
-   ```powershell
-   (Get-ChildItem -Path dataset/raw -Recurse -File -Include *.jpg,*.jpeg,*.png).Count
-   ```
-   *(Expect `200` to `500`.)*
-
----
-
-## 3. Resume `/goal` for Stage S4 (Model Baseline, Training, Eval & Error Analysis)
-Once Step 1A and Step 2 are done, simply re-run `/goal` with `GOAL.md`, **OR** run the exact commands manually:
+## 2. Link & Push Public GitHub Repo (`target-lock`)
+Create a public repository named **`target-lock`** on GitHub, then run:
 ```powershell
-# 1) Session-level 70/15/15 split + pHash leakage verification
-python training/split.py --raw dataset/raw --out dataset/splits --yaml dataset/data.yaml --seed 42
-
-# 2) Frozen pretrained yolo26n.pt baseline on held-out test split (BEFORE training)
-python training/eval.py --data dataset/data.yaml --split test --baseline --output results/eval_baseline.json
-
-# 3) Fine-tune yolo26n.pt on local RTX 4050 (resumable persistent checkpoints)
-python training/train.py --data dataset/data.yaml --model yolo26n.pt --imgsz 640 --epochs 100 --patience 20 --save-period 5 --batch 16 --seed 42
-
-# 4) Evaluate fine-tuned best.pt on the SAME held-out test split (never tune on test)
-python training/eval.py --data dataset/data.yaml --split test --weights training/runs/yolo26n_custom/weights/best.pt --output results/eval_finetuned.json
-
-# 5) Generate top-30 worst error contact sheet for docs/ERROR_ANALYSIS.md
-python training/errors.py --data dataset/data.yaml --split test --weights training/runs/yolo26n_custom/weights/best.pt --top-k 30 --output results/error_contact_sheet.png --json results/errors_top30.json
+git config user.name
+git config user.email
+git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/target-lock.git
+git push -u origin main
 ```
-*(After S4 finishes, populate real numbers from `results/eval_*.json` into `docs/BASELINE.md`, `docs/POSTER.md`, and `docs/ERROR_ANALYSIS.md`.)*
 
 ---
 
-## 4. Manual Verification — Godot 4 HUD (`NOT VERIFIED` until Godot 4 installed) (M3)
-```powershell
-# 1) Headless logic smoke test (expect "PASS")
-godot --headless --path godot_hud --script res://scripts/headless_smoke.gd
-
-# 2) Live end-to-end with Godot Clean Viewport -> Python Bridge -> Godot HUD -> ESP32 (open 2 terminals)
-# Terminal 1 (mock detections first, or real YOLO weights after S4):
-python -m bridge.main --source godot --mock-detections --mock-serial --fps 30
-# (With real YOLO26 weights + ESP32 on COM3):
-# python -m bridge.main --source godot --weights training/runs/yolo26n_custom/weights/best.pt --serial-port COM3 --baud 115200
-# Terminal 2:
-godot --path godot_hud
-```
-Verify in Godot window: box scales to center, lock ring fills in `1.0 s` (`conf >= 0.6`), `Space` / Left Click triggers fire effect and increments `score = 100 * combo`, stopping Terminal 1 (`bridge.main`) clears boxes after `0.5 s` (`NO SIGNAL`).
-
----
-
-## 5. Manual Verification — ESP32 Wiring, Flash & Serial (`NOT VERIFIED`) (M2)
-> **WARNING (Servo Power)**: Power the servo VCC from an **external 5V (>=1A) supply** with **common GND** tied to ESP32 GND (plus optional 100–470uF cap). Do NOT power the servo from ESP32 3.3V.
-
-1. Wire ESP32 DevKit V1 per `esp32_firmware/README.md` (`LED=GPIO2`, `SERVO=GPIO18`, `BUZZER=GPIO19`).
-2. Flash `esp32_firmware/esp32_firmware.ino` via Arduino IDE (Board: `ESP32 Dev Module`, Upload Speed `115200`/`921600`) or:
+## 3. Flash & Verify Bare ESP32 Firmware (`NOT VERIFIED`) (M2)
+Hardware: **Bare ESP32 DevKit V1 only** — onboard Built-in LED on `GPIO 2` (`#define LED_PIN 2`), connected via USB.
+1. Flash `esp32_firmware/esp32_firmware.ino` via Arduino IDE (Board: `DOIT ESP32 DEVKIT V1` / `ESP32 Dev Module`) or:
    ```powershell
    arduino-cli compile --fqbn esp32:esp32:esp32 esp32_firmware
    arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 esp32_firmware
    ```
-3. Open Serial Monitor at `115200` baud (Newline `\n`):
-   - Confirm startup prints `READY` (LED off, servo `90 deg`, buzzer off).
-   - Send `LOCK` -> LED blinks, servo `45 deg`, short ready chirp.
-   - Wait `> 2 s` without sending -> confirm auto-return to `IDLE` (`IDLE_TIMEOUT`, servo `90 deg`, LED off).
-   - Send `HIT` -> LED rapid pulse, servo sweeps `135 deg` for `350 ms` then `90 deg`, buzzer double burst.
-   - Send `IDLE` -> immediate reset.
-4. Close Serial Monitor and run live bridge test + **unplug test**:
+2. Open **Serial Monitor** at `115200` baud (Newline `\n`):
+   - Press **EN/RST** -> prints `READY`, LED OFF.
+   - Send `LOCK` -> prints `ACK:LOCK`, LED **SOLID ON**.
+   - Wait `> 2 s` without sending -> prints `IDLE_TIMEOUT`, LED turns **OFF** automatically.
+   - Send `HIT` -> prints `ACK:HIT`, LED blinks cleanly **1 time** (`150 ms` ON / `150 ms` OFF), then stays **OFF**.
+   - Send `LOCK` then `IDLE` -> prints `ACK:LOCK`, `ACK:IDLE`, LED turns **OFF** immediately.
+3. **Close Serial Monitor** and test from Python CLI (`pyserial`):
+   ```powershell
+   python -c "import time, serial; s=serial.Serial('COM3', 115200, timeout=1); time.sleep(2); s.reset_input_buffer(); [print(c.strip(), '->', (s.write(c.encode()), s.readline().decode().strip())[1]) for c in ('LOCK\n','HIT\n','IDLE\n')]; s.close()"
+   ```
+4. Test bridge + **unplug resilience**:
    ```powershell
    python -m bridge.main --mock-detections --serial-port COM3 --baud 115200
    ```
-   Unplug ESP32 USB mid-run -> confirm bridge logs a warning and keeps streaming UDP to Godot without crashing; replug USB -> confirm automatic reconnect.
+   Unplug ESP32 USB mid-run -> confirm bridge logs a warning and keeps streaming UDP without crashing; replug USB -> confirm automatic reconnect.
 
 ---
 
-## 6. Record Demo Fallback Video (Before Presentation Day)
-Record a 30–60 s video showing `bottle`, `cup`, and `cell phone` held steady at screen center, save as `demo_fallback.mp4` (do not commit large video to git), and rehearse `docs/DEMO.md`.
+## 4. S3 Data Gate — Godot 4 Clean Capture & Label Studio (M1 / M3)
+```powershell
+# 1) Godot 4 headless smoke test (expect "PASS")
+godot --headless --path godot_hud --script res://scripts/headless_smoke.gd
+
+# 2) Batch randomized 300 clean 640x360 .jpg across envA/envB/envC (12 sessions, 8% empty BG)
+#    (Do NOT pass --headless; 3D viewport readback requires normal renderer)
+godot --path godot_hud res://scenes/batch_capture.tscn -- --count 300 --seed 42 --sessions-per-env 4 --empty-ratio 0.08
+
+# 3) Verify raw images (dimensions, ASCII names, session diversity)
+python -m training.prepare_dataset --raw dataset/raw --verify --expected-size 640 360 --min-sessions 8
+```
+4. Label all images manually in **Label Studio** (Local Files -> `dataset/raw` -> `Load Preview` -> `Sync`, exact classes: `bottle`, `cup`, `cell phone`; submit empty backgrounds with zero boxes).
+5. Export **YOLO** `.zip` from Label Studio, import, split, and verify zero leakage:
+```powershell
+python -m training.prepare_dataset --raw dataset/raw --import-ls "C:\path\to\project-yolo-export.zip" --verify
+python training/split.py --raw dataset/raw --out dataset/splits --yaml dataset/data.yaml --seed 42 --ratios 0.70 0.15 0.15 --phash-threshold 6
+pytest tests/ -v
+```
 
 ---
 
-## 7. Create GitHub Remote & Push (Public Repo)
-Local git repo has clean history on `main`, but no `origin` remote exists yet (agents do not create remote repos).
-1. Create a public GitHub repository in your browser (or via `gh repo create`).
-2. Link and push:
-   ```powershell
-   git remote add origin https://github.com/<YOUR_USER>/<YOUR_REPO>.git
-   git push -u origin main
-   ```
-3. Next time `/goal` runs with `AUTO_PUSH: yes`, commits can push to `origin`.
+## 5. S4 Model — Baseline Eval, Fine-Tuning & Top-30 Error Analysis (RTX 4050 6GB)
+```powershell
+# 1) Frozen pretrained yolo26n.pt baseline on held-out test split (BEFORE training)
+python training/eval.py --data dataset/data.yaml --split test --baseline --imgsz 640 --batch 8 --output results/eval_baseline.json
+
+# 2) Fine-tune yolo26n.pt on local RTX 4050 6GB (safe batch=8, workers=0 on Windows, resumable every 5 epochs)
+python training/train.py --data dataset/data.yaml --model yolo26n.pt --imgsz 640 --epochs 100 --patience 20 --save-period 5 --batch 8 --seed 42
+
+# 3) Evaluate fine-tuned best.pt on the EXACT SAME held-out test split (never tune on test)
+python training/eval.py --data dataset/data.yaml --split test --weights training/runs/yolo26n_custom/weights/best.pt --imgsz 640 --batch 8 --output results/eval_finetuned.json
+
+# 4) Generate top-30 worst error contact sheet for docs/ERROR_ANALYSIS.md
+python training/errors.py --data dataset/data.yaml --split test --weights training/runs/yolo26n_custom/weights/best.pt --top-k 30 --imgsz 640 --output results/error_contact_sheet.png --json results/errors_top30.json
+```
+
+---
+
+## 6. Full End-to-End Live Demo (`Godot CleanViewport <-> Python YOLO26 <-> Bare ESP32`)
+Open 2 PowerShell windows (close Arduino Serial Monitor first):
+```powershell
+# Terminal 1: Python bridge (replace COM3 with your actual port)
+python -m bridge.main --source godot --weights training/runs/yolo26n_custom/weights/best.pt --conf 0.35 --serial-port COM3 --baud 115200 --fps 30
+
+# Terminal 2: Godot 4 HUD + 3D CleanViewport live streamer
+godot --path godot_hud
+```
+Verify: aim crosshair onto target (`WASD` + RMB) -> lock ring fills in `1.0 s` (`conf >= 0.6`, ESP32 LED turns **SOLID ON**) -> press `Space` / Left Click -> hit FX + `score = 100 * combo` + ESP32 LED blinks cleanly **1 time** -> move off target -> LED turns **OFF**.

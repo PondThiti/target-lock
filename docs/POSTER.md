@@ -1,13 +1,13 @@
-# Poster Draft — Real-Time YOLO26 Target-Lock Sci-Fi HUD & ESP32 Actuator
+# Poster Draft — `target-lock`: Real-Time YOLO26 Sci-Fi HUD & Bare ESP32
 
 > **Honesty note**: Every model metric and dataset count below is marked `TBD` until Stage S3 (200–500 labelled images in `dataset/raw/`) and Stage S4 (`training/eval.py` & `training/train.py`) produce real result files in `results/`.
 
 ## 1. Problem & Objective
-Build a real-time, modular end-to-end computer vision system that detects three everyday tabletop objects (`bottle`, `cup`, `cell phone`), visualizes target acquisition inside a Godot 4 sci-fi HUD, and triggers physical feedback (LED, servo, buzzer) on an ESP32 DevKit V1 — while enforcing clean separation between perception, game logic, and hardware I/O.
+Build a real-time, modular end-to-end computer vision system that detects three everyday tabletop objects (`bottle`, `cup`, `cell phone`), visualizes target acquisition inside a Godot 4 sci-fi HUD, and triggers physical feedback on a bare ESP32 DevKit V1 onboard Built-in LED (`GPIO2`) — while enforcing clean separation between perception, game logic, and hardware I/O.
 
 ## 2. System Architecture & Wire Contract
 ```
-Camera / Video
+Godot 4 CleanViewport (TCP 127.0.0.1:5007) / Camera / Video
    │
    ▼
 [Python Bridge: bridge/main.py]  ── YOLO26n (imgsz=640)
@@ -25,8 +25,8 @@ Camera / Video
 [Python Bridge: bridge/serial_link.py] ── Stateless relay, survives unplugged USB
    │  Serial 115200 baud: "LOCK\n" | "HIT\n" | "IDLE\n"
    ▼
-[ESP32 DevKit V1: esp32_firmware.ino] ── Non-blocking millis(), 2.0 s IDLE watchdog
-      LED=GPIO2 | SERVO=GPIO18 (ext. 5V + common GND) | BUZZER=GPIO19
+[Bare ESP32 DevKit V1: esp32_firmware.ino] ── Non-blocking millis(), 2.0 s IDLE watchdog
+      Onboard LED=GPIO2 (IDLE=OFF | LOCK=SOLID ON | HIT=1x blink 150ms/150ms)
 ```
 
 ## 3. Dataset & Anti-Leakage Protocol (M1)
@@ -57,12 +57,12 @@ Camera / Video
 
 ## 6. Software & Hardware Engineering Highlights (M2 & M3)
 - **Resilient Bridge (`bridge/`)**: Validated with Draft 2020-12 JSON Schema (`protocol.py`); `--mock-detections` and `--mock-serial` allow hardware-free testing; `SerialLink` catches USB disconnects (`OSError`) and retries periodically without dropping UDP frames.
-- **Non-Blocking Firmware (`esp32_firmware/`)**: Fixed 32-byte line buffer + `millis()` state machine (0 `delay()` calls in `loop()`), `2000 ms` safety watchdog returning actuators to `IDLE`, dedicated external 5V servo supply + common GND to prevent brownout resets.
-- **Godot 4 HUD (`godot_hud/`)**: Pure decoupled `HudLogic` state machine + `1.0 s` lock keepalive heartbeat aligned with ESP32's `2.0 s` watchdog + visual corner brackets, lock ring, score/combo, and hit shockwave.
+- **Non-Blocking Bare ESP32 Firmware (`esp32_firmware/`)**: Fixed 32-byte line buffer + `millis()` state machine (0 `delay()` calls, zero third-party Arduino libraries), onboard Built-in LED (`#define LED_PIN 2`: `IDLE`=OFF, `LOCK`=SOLID ON, `HIT`=1x clean 150ms/150ms blink), and `2000 ms` safety watchdog (`IDLE_TIMEOUT`).
+- **Godot 4 HUD (`godot_hud/`)**: Isolated `CleanViewport` (`640x360`) for zero-HUD dataset capture & live TCP streaming + pure decoupled `HudLogic` state machine + `1.0 s` lock keepalive heartbeat aligned with ESP32's `2.0 s` watchdog.
 
 ## 7. Current Verification Status
-- **Verified (Automated)**: `python -m unittest discover -s tests -v` -> `17` tests (`16` passed, `1` skipped because `ultralytics` is not installed yet); mock CLI bridge `30` frames exit `0`.
-- **NOT VERIFIED (Pending Human Steps in `docs/HUMAN_TODO.md`)**: YOLO26 model load/baseline/training on RTX 4050, Godot 4 GUI & `headless_smoke.gd`, ESP32 compile/flash & physical GPIO2/18/19 actuation.
+- **Verified (Automated)**: `python -m unittest discover -s tests -v` -> `29` tests (`28` passed, `1` skipped because `ultralytics` is not installed yet); mock CLI bridge (`--source godot` and `--mock-detections`) exit `0`.
+- **NOT VERIFIED (Pending Human Steps in `docs/HUMAN_TODO.md`)**: YOLO26 model load/baseline/training on RTX 4050, Godot 4 GUI & `headless_smoke.gd`, bare ESP32 compile/flash & physical GPIO2 LED verification.
 
 ## 8. Team Contributions
 - **M1**: Dataset capture protocol, session-level split + dHash leakage checker, baseline/fine-tuning/error-analysis pipeline (`dataset/`, `training/`).
