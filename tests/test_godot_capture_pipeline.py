@@ -22,7 +22,9 @@ from bridge.main import BridgeApp, build_arg_parser
 from bridge.protocol import validate_detection_packet
 from bridge.serial_link import MockSerialLink
 from training.prepare_dataset import (
+    extract_ls_image_filename,
     import_label_studio_export,
+    import_label_studio_json,
     is_ascii_safe_jpg_name,
     is_valid_session_filename,
     validate_raw_dataset,
@@ -179,6 +181,159 @@ class TestDatasetCaptureAndLabelStudio(unittest.TestCase):
             with self.assertRaises(ValueError):
                 import_label_studio_export(bad_zip, raw_dir)
             self.assertFalse((raw_dir / "classes.txt").exists())
+
+    def test_extract_ls_image_filename_windows_url_encoding(self) -> None:
+        self.assertEqual(
+            extract_ls_image_filename("/data/local-files/?d=dataset%5Craw%5CenvA_s01_0001.jpg"),
+            "envA_s01_0001.jpg",
+        )
+        self.assertEqual(
+            extract_ls_image_filename("/data/local-files/?d=dataset/raw/envB_s02_0010.jpg"),
+            "envB_s02_0010.jpg",
+        )
+        self.assertEqual(
+            extract_ls_image_filename("C:\\project\\dataset\\raw\\envC_s03_0005.jpg"),
+            "envC_s03_0005.jpg",
+        )
+
+    def test_label_studio_json_import_math_empty_bg_and_cancelled(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw_dir = root / "raw"
+            raw_dir.mkdir()
+            _make_distinct_jpg(raw_dir / "envA_s01_0001.jpg", seed=1)
+            _make_distinct_jpg(raw_dir / "envA_s01_0002.jpg", seed=2)
+            _make_distinct_jpg(raw_dir / "envA_s01_0003.jpg", seed=3)
+
+            tasks = [
+                {
+                    "id": 1,
+                    "data": {"image": "/data/local-files/?d=dataset%5Craw%5CenvA_s01_0001.jpg"},
+                    "annotations": [
+                        {
+                            "id": 10,
+                            "was_cancelled": True,
+                            "result": [
+                                {
+                                    "type": "rectanglelabels",
+                                    "value": {
+                                        "x": 1.0,
+                                        "y": 1.0,
+                                        "width": 5.0,
+                                        "height": 5.0,
+                                        "rectanglelabels": ["cup"],
+                                    },
+                                }
+                            ],
+                        },
+                        {
+                            "id": 11,
+                            "was_cancelled": False,
+                            "result": [
+                                {
+                                    "type": "rectanglelabels",
+                                    "value": {
+                                        "x": 10.0,
+                                        "y": 20.0,
+                                        "width": 30.0,
+                                        "height": 40.0,
+                                        "rectanglelabels": ["bottle"],
+                                    },
+                                },
+                                {
+                                    "type": "rectanglelabels",
+                                    "value": {
+                                        "x": 95.0,
+                                        "y": 90.0,
+                                        "width": 20.0,
+                                        "height": 30.0,
+                                        "rectanglelabels": ["cell phone"],
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    "id": 2,
+                    "data": {"image": "/data/local-files/?d=dataset%5Craw%5CenvA_s01_0002.jpg"},
+                    "annotations": [{"id": 12, "was_cancelled": False, "result": []}],
+                },
+                {
+                    "id": 3,
+                    "data": {"image": "/data/local-files/?d=dataset%5Craw%5CenvA_s01_0003.jpg"},
+                    "annotations": [{"id": 13, "was_cancelled": True, "result": []}],
+                },
+            ]
+            json_file = root / "export.json"
+            json_file.write_text(json.dumps(tasks), encoding="utf-8")
+
+            report = import_label_studio_json(json_file, raw_dir)
+            self.assertFalse(report["passed"])
+            self.assertEqual(report["annotations_imported"], 2)
+            self.assertEqual(report["cancelled_annotations_skipped"], 2)
+            self.assertEqual(report["empty_background_frames"], 1)
+            self.assertEqual(report["missing_annotations"], ["envA_s01_0003.jpg"])
+            self.assertEqual(report["missing_raw_images"], ["envA_s01_0003.jpg"])
+            self.assertEqual(
+                report["class_instance_counts"],
+                {"bottle": 1, "cup": 0, "cell phone": 1},
+            )
+
+            # Check YOLO coordinate math + safe [0, 1] clamping.
+            lbl1 = (raw_dir / "labels" / "envA_s01_0001.txt").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(
+                lbl1,
+                [
+                    "0 0.250000 0.400000 0.300000 0.400000",
+                    "2 1.000000 1.000000 0.200000 0.300000",
+                ],
+            )
+            # Empty background frame produces an empty .txt file.
+            lbl2_path = raw_dir / "labels" / "envA_s01_0002.txt"
+            self.assertTrue(lbl2_path.is_file())
+            self.assertEqual(lbl2_path.read_text(encoding="utf-8"), "")
+            # Cancelled-only task does not get a fabricated label file.
+            self.assertFalse((raw_dir / "labels" / "envA_s01_0003.txt").exists())
+
+    def test_label_studio_json_rejects_unknown_label_before_writing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw_dir = root / "raw"
+            raw_dir.mkdir()
+            _make_distinct_jpg(raw_dir / "envA_s01_0001.jpg", seed=9)
+            bad_json = root / "bad.json"
+            bad_json.write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": 1,
+                            "data": {"image": "/data/local-files/?d=dataset%5Craw%5CenvA_s01_0001.jpg"},
+                            "annotations": [
+                                {
+                                    "was_cancelled": False,
+                                    "result": [
+                                        {
+                                            "type": "rectanglelabels",
+                                            "value": {
+                                                "x": 10,
+                                                "y": 10,
+                                                "width": 20,
+                                                "height": 20,
+                                                "rectanglelabels": ["laptop"],
+                                            },
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                import_label_studio_json(bad_json, raw_dir)
+            self.assertFalse((raw_dir / "labels" / "envA_s01_0001.txt").exists())
 
 
 class TestGodotLiveFrameStream(unittest.TestCase):

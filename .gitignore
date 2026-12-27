@@ -14,6 +14,7 @@ dataset/splits/
 dataset/images/
 dataset/labels/
 dataset/data.yaml
+project-*.json
 *.pt
 *.pth
 *.onnx

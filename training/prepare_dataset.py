@@ -16,7 +16,8 @@ import tempfile
 import zipfile
 from collections import Counter
 from pathlib import Path
-from typing import Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Tuple
+from urllib.parse import parse_qs, unquote, urlparse
 
 from PIL import Image, UnidentifiedImageError
 
@@ -264,6 +265,203 @@ def import_label_studio_export(
             tmp_ctx.cleanup()
 
 
+def extract_ls_image_filename(image_ref: str) -> str:
+    """Extract the base image filename from a Label Studio ``data.image`` reference.
+
+    Handles URL-encoded Windows/POSIX Local Files URLs such as
+    ``/data/local-files/?d=dataset%5Craw%5CenvA_s01_0001.jpg`` as well as plain
+    paths or filenames.
+    """
+    if not image_ref or not isinstance(image_ref, str):
+        return ""
+    parsed = urlparse(image_ref)
+    query = parse_qs(parsed.query)
+    if "d" in query and query["d"]:
+        raw_path = unquote(query["d"][0])
+    else:
+        raw_path = unquote(parsed.path or image_ref)
+    normalized = raw_path.replace("\\", "/").strip()
+    if not normalized:
+        return ""
+    return normalized.rsplit("/", 1)[-1]
+
+
+def _clamp01(value: float) -> float:
+    return min(1.0, max(0.0, float(value)))
+
+
+def _ls_rect_to_yolo(x: float, y: float, width: float, height: float) -> Tuple[float, float, float, float]:
+    """Convert Label Studio percentage top-left box [0, 100] to clamped YOLO xywh [0, 1]."""
+    cx = _clamp01((float(x) + float(width) / 2.0) / 100.0)
+    cy = _clamp01((float(y) + float(height) / 2.0) / 100.0)
+    w = _clamp01(float(width) / 100.0)
+    h = _clamp01(float(height) / 100.0)
+    return cx, cy, w, h
+
+
+def import_label_studio_json(
+    json_path: str | Path,
+    raw_dir: str | Path,
+) -> Dict[str, object]:
+    """Import a Label Studio JSON export into YOLO ``.txt`` labels inside ``raw_dir/labels/``.
+
+    Uses canonical class IDs (``0: bottle``, ``1: cup``, ``2: cell phone``), converts
+    Label Studio percentage coordinates ``(x, y, width, height)`` to normalized YOLO
+    ``(cx, cy, w, h)``, creates empty ``.txt`` files for completed background frames
+    (``result == []``), and skips cancelled annotations (``was_cancelled == True``).
+    """
+    src = Path(json_path)
+    dst_raw = Path(raw_dir)
+    if not src.is_file():
+        raise FileNotFoundError(f"Label Studio JSON export not found: {src}")
+
+    tasks = json.loads(src.read_text(encoding="utf-8"))
+    if not isinstance(tasks, list):
+        raise ValueError(f"Expected a JSON list of Label Studio tasks in {src}")
+
+    dst_raw.mkdir(parents=True, exist_ok=True)
+    existing_images = _collect_raw_images(dst_raw)
+    exact_img_stems = {p.stem for p in existing_images}
+    stripped_to_img_stem: Dict[str, str] = {
+        _LS_HEX_PREFIX_RE.sub("", p.stem): p.stem for p in existing_images
+    }
+
+    parsed_labels: Dict[str, List[str]] = {}
+    class_counts: Counter = Counter()
+    empty_frames = 0
+    cancelled_skipped = 0
+    missing_annotations: List[str] = []
+    unknown_labels: List[Dict[str, Any]] = []
+    unmatched_json_images: List[str] = []
+    covered_stems: set[str] = set()
+
+    for task_idx, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            raise ValueError(f"Task at index {task_idx} is not a JSON object")
+        image_ref = str(task.get("data", {}).get("image", ""))
+        filename = extract_ls_image_filename(image_ref)
+        if not filename:
+            raise ValueError(f"Task {task.get('id', task_idx)} is missing data.image")
+
+        stem = Path(filename).stem
+        if stem in exact_img_stems:
+            target_stem = stem
+        else:
+            stripped = _LS_HEX_PREFIX_RE.sub("", stem)
+            if stripped in stripped_to_img_stem:
+                target_stem = stripped_to_img_stem[stripped]
+            else:
+                target_stem = stem
+                if exact_img_stems:
+                    unmatched_json_images.append(filename)
+
+        annotations = task.get("annotations", [])
+        if not isinstance(annotations, list):
+            annotations = []
+
+        valid_anns: List[Dict[str, Any]] = []
+        for ann in annotations:
+            if not isinstance(ann, dict):
+                continue
+            if ann.get("was_cancelled", False):
+                cancelled_skipped += 1
+                continue
+            valid_anns.append(ann)
+
+        if not valid_anns:
+            missing_annotations.append(filename)
+            continue
+
+        # Select latest non-cancelled annotation deterministically.
+        chosen_ann = max(
+            enumerate(valid_anns),
+            key=lambda item: (str(item[1].get("updated_at") or ""), item[0]),
+        )[1]
+        results = chosen_ann.get("result", [])
+        if not isinstance(results, list):
+            results = []
+
+        yolo_lines: List[str] = []
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            value = item.get("value", {})
+            if not isinstance(value, dict):
+                continue
+            rect_labels = value.get("rectanglelabels")
+            if item.get("type") != "rectanglelabels" and not rect_labels:
+                continue
+            if not rect_labels or not isinstance(rect_labels, list):
+                unknown_labels.append({"file": filename, "label": rect_labels})
+                continue
+
+            cx, cy, w, h = _ls_rect_to_yolo(
+                value["x"], value["y"], value["width"], value["height"]
+            )
+            for raw_label in rect_labels:
+                key = " ".join(str(raw_label).strip().lower().split())
+                if key not in CLASS_ALIASES:
+                    unknown_labels.append({"file": filename, "label": str(raw_label)})
+                    continue
+                cls_id = CLASS_ALIASES[key]
+                class_counts[cls_id] += 1
+                yolo_lines.append(f"{cls_id} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
+
+        if not yolo_lines:
+            empty_frames += 1
+
+        parsed_labels[target_stem] = yolo_lines
+        covered_stems.add(target_stem)
+
+    if unknown_labels:
+        raise ValueError(
+            f"Unknown label(s) in {src}: {unknown_labels[:5]} "
+            f"(expected subset of {CLASS_NAMES})"
+        )
+
+    dst_labels = dst_raw / "labels"
+    dst_labels.mkdir(parents=True, exist_ok=True)
+    (dst_raw / "classes.txt").write_text("\n".join(CLASS_NAMES) + "\n", encoding="utf-8")
+
+    for target_stem, lines in sorted(parsed_labels.items()):
+        text = "\n".join(lines) + ("\n" if lines else "")
+        (dst_labels / f"{target_stem}.txt").write_text(text, encoding="utf-8")
+
+    missing_raw_images = sorted(
+        p.name for p in existing_images if p.stem not in covered_stems
+    )
+
+    samples = discover_raw_samples(dst_raw)
+    matched = sum(1 for _, lbl in samples if lbl is not None)
+    passed = (
+        len(missing_annotations) == 0
+        and len(missing_raw_images) == 0
+        and len(unknown_labels) == 0
+        and len(parsed_labels) > 0
+    )
+
+    return {
+        "passed": passed,
+        "raw_dir": str(dst_raw),
+        "json_path": str(src),
+        "tasks_total": len(tasks),
+        "annotations_imported": len(parsed_labels),
+        "cancelled_annotations_skipped": cancelled_skipped,
+        "empty_background_frames": empty_frames,
+        "total_boxes": int(sum(class_counts.values())),
+        "class_instance_counts": {
+            CLASS_NAMES[i]: int(class_counts.get(i, 0)) for i in range(len(CLASS_NAMES))
+        },
+        "missing_annotations": missing_annotations,
+        "missing_raw_images": missing_raw_images,
+        "unmatched_json_images": unmatched_json_images,
+        "unknown_labels": unknown_labels,
+        "total_images_discovered": len(samples),
+        "matched_label_pairs": matched,
+        "canonical_classes": list(CLASS_NAMES),
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m training.prepare_dataset",
@@ -274,6 +472,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--import-ls",
         default=None,
         help="Optional Label Studio YOLO export .zip or extracted folder to merge into --raw",
+    )
+    parser.add_argument(
+        "--import-ls-json",
+        default=None,
+        help="Optional Label Studio JSON export file to convert into YOLO .txt labels in --raw/labels/",
     )
     parser.add_argument(
         "--verify",
@@ -301,12 +504,22 @@ def main(argv: Iterable[str] | None = None) -> int:
     args = build_parser().parse_args(list(argv) if argv is not None else None)
     exit_code = 0
 
+    if args.import_ls and args.import_ls_json:
+        raise SystemExit("Specify at most one of --import-ls or --import-ls-json.")
+
     if args.import_ls:
         imp_report = import_label_studio_export(args.import_ls, args.raw)
         print("Label Studio import summary:")
         print(json.dumps(imp_report, indent=2))
 
-    if args.verify or not args.import_ls:
+    if args.import_ls_json:
+        json_report = import_label_studio_json(args.import_ls_json, args.raw)
+        print("Label Studio JSON import summary:")
+        print(json.dumps(json_report, indent=2))
+        if not json_report["passed"]:
+            exit_code = 1
+
+    if args.verify or (not args.import_ls and not args.import_ls_json):
         expected = tuple(args.expected_size) if args.expected_size else None
         val_report = validate_raw_dataset(
             args.raw,
