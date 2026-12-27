@@ -1,20 +1,13 @@
 # Remaining Human Steps (`docs/HUMAN_TODO.md`)
 
-Local environment (`torch_env` CUDA GPU), full test suite (`29/29 passed`), Godot 4.7.2 clean capture (`300` verified `640x360` `.jpg` images in `dataset/raw/`), and bare ESP32 compile + flash to `COM6` (`ESP32-D0WD-V3 rev v3.1`, `Hash of data verified`) are complete. Only the **3 human-in-the-loop checkpoints** below remain before automated Phase B training and final documentation.
+Local environment (`torch_env` CUDA GPU), full test suite (`29/29 passed`), Godot 4.7.2 clean capture (`300` verified `640x360` `.jpg` images in `dataset/raw/`), public GitHub repo (`https://github.com/PondThiti/target-lock`), and bare ESP32 compile + flash to `COM6` (`ESP32-D0WD-V3 rev v3.1`, `Hash of data verified`) are complete. Only **2 human-in-the-loop checkpoints** (Sections 2–3 below) remain before automated Phase B training and final documentation.
 
 ---
 
-## 1. Create & Push Public GitHub Repo (`PondThiti/target-lock`)
-Local git identity is configured (`NomeDesu` / `pondthiti2006@gmail.com`) and `gh` is logged in as `PondThiti`, but `PondThiti/target-lock` does not exist on GitHub yet.
-- **Option A (GitHub CLI — 1 command):**
-  ```powershell
-  gh repo create PondThiti/target-lock --public --source=. --remote=origin --push
-  ```
-- **Option B (Create empty public repo `target-lock` on github.com first, then push):**
-  ```powershell
-  git remote add origin https://github.com/PondThiti/target-lock.git
-  git push -u origin main
-  ```
+## 1. Public GitHub Repo (`PondThiti/target-lock`) — VERIFIED
+- **Live URL**: `https://github.com/PondThiti/target-lock`
+- **Visibility**: `PUBLIC`
+- **Remote / Branch**: `origin` -> `https://github.com/PondThiti/target-lock.git` (`main` synced and tracking `origin/main`).
 
 ---
 
