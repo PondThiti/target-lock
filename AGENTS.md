@@ -3,7 +3,7 @@
 ## Project
 YOLO26 (Python) -> UDP -> Godot 4 sci-fi HUD -> UDP -> Python -> Serial -> ESP32.
 Classes: bottle (0, COCO 39), cup (1, COCO 41), cell phone (2, COCO 67).
-Board: ESP32 DevKit V1; LED=GPIO2, SERVO=GPIO18, BUZZER=GPIO19.
+Board: Bare ESP32 DevKit V1; Onboard LED=GPIO2 (no external servo/buzzer).
 Roles: M1=data+model (`dataset/`, `training/`), M2=bridge+firmware (`bridge/`, `esp32_firmware/`), M3=Godot+poster (`godot_hud/`, `docs/POSTER.md`).
 
 ## Layout

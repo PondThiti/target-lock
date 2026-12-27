@@ -1,37 +1,31 @@
 /*
- * ESP32 DevKit V1 Non-Blocking Actuator Firmware
- * Contract: Serial 115200 baud, newline-terminated commands:
- *   "LOCK\n" -> LED blink, servo 45 deg, brief soft ready chirp
- *   "HIT\n"  -> LED rapid pulse -> solid, buzzer hit burst, servo 135 deg for 350ms then 90 deg
- *   "IDLE\n" -> LED off, servo 90 deg, buzzer off
- * Watchdog: automatically returns to IDLE after 2000 ms without valid commands.
+ * Bare ESP32 DevKit V1 Non-Blocking Onboard-LED Firmware (Contract v1)
+ * Hardware: Bare ESP32 board only (no external servo, no external buzzer,
+ *           zero third-party library dependencies).
+ *
+ * Serial Contract: 115200 baud, newline-terminated commands:
+ *   "IDLE\n" -> LED OFF                                   (ACK:IDLE)
+ *   "LOCK\n" -> LED SOLID ON                              (ACK:LOCK)
+ *   "HIT\n"  -> LED clean 1x blink (150ms ON / 150ms OFF),
+ *               then returns to IDLE (LED OFF)            (ACK:HIT)
+ *
+ * Watchdog: automatically returns to IDLE (LED OFF) and prints
+ *           "IDLE_TIMEOUT" after 2000 ms without a valid command.
  */
 
-#include <ESP32Servo.h>
 #include <string.h>
 
-constexpr int PIN_LED = 2;
-constexpr int PIN_SERVO = 18;
-constexpr int PIN_BUZZER = 19;
+// Easily configurable onboard Built-in LED pin (GPIO 2 on ESP32 DevKit V1).
+#define LED_PIN 2
+// Set to 0 if your board's onboard LED is active-LOW.
+#define LED_ACTIVE_HIGH 1
 
 constexpr unsigned long SERIAL_BAUD = 115200UL;
 constexpr unsigned long WATCHDOG_TIMEOUT_MS = 2000UL;
 
-constexpr int SERVO_IDLE_ANGLE = 90;
-constexpr int SERVO_LOCK_ANGLE = 45;
-constexpr int SERVO_HIT_ANGLE = 135;
-
-constexpr unsigned long LOCK_BLINK_INTERVAL_MS = 180UL;
-constexpr unsigned long LOCK_CHIRP_DURATION_MS = 80UL;
-constexpr uint16_t BUZZER_LOCK_FREQ_HZ = 1100U;
-
-constexpr unsigned long HIT_SERVO_SWEEP_MS = 350UL;
-constexpr unsigned long HIT_LED_PULSE_MS = 60UL;
-constexpr unsigned long HIT_BURST_1_END_MS = 100UL;
-constexpr unsigned long HIT_BURST_2_START_MS = 160UL;
-constexpr unsigned long HIT_BURST_2_END_MS = 260UL;
-constexpr uint16_t BUZZER_HIT_FREQ_1_HZ = 2000U;
-constexpr uint16_t BUZZER_HIT_FREQ_2_HZ = 2400U;
+constexpr unsigned long HIT_BLINK_ON_MS = 150UL;
+constexpr unsigned long HIT_BLINK_OFF_MS = 150UL;
+constexpr unsigned long HIT_TOTAL_MS = HIT_BLINK_ON_MS + HIT_BLINK_OFF_MS;
 
 enum SystemState : uint8_t {
   STATE_IDLE = 0,
@@ -39,68 +33,39 @@ enum SystemState : uint8_t {
   STATE_HIT = 2
 };
 
-static Servo turretServo;
 static SystemState currentState = STATE_IDLE;
-
 static unsigned long lastValidCmdMs = 0UL;
 static unsigned long stateEnterMs = 0UL;
-static unsigned long lastLedToggleMs = 0UL;
-
 static bool ledOn = false;
-static bool lockChirpActive = false;
-static bool hitServoReturned = true;
-static uint8_t hitBuzzerPhase = 3U;
 
 static char buf[32];
 static size_t bufLen = 0U;
 static bool bufOverflow = false;
 
-static void buzzerOn(uint16_t freqHz) {
-  tone(PIN_BUZZER, freqHz);
-}
-
-static void buzzerOff() {
-  noTone(PIN_BUZZER);
-  digitalWrite(PIN_BUZZER, LOW);
-}
-
 static void setLed(bool on) {
   ledOn = on;
-  digitalWrite(PIN_LED, on ? HIGH : LOW);
+#if LED_ACTIVE_HIGH
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+#else
+  digitalWrite(LED_PIN, on ? LOW : HIGH);
+#endif
 }
 
 static void enterIdle() {
   currentState = STATE_IDLE;
-  lockChirpActive = false;
-  hitServoReturned = true;
-  hitBuzzerPhase = 3U;
   setLed(false);
-  buzzerOff();
-  turretServo.write(SERVO_IDLE_ANGLE);
 }
 
 static void enterLock(unsigned long now) {
   currentState = STATE_LOCK;
   stateEnterMs = now;
-  lastLedToggleMs = now;
-  lockChirpActive = true;
-  hitServoReturned = true;
-  hitBuzzerPhase = 3U;
   setLed(true);
-  turretServo.write(SERVO_LOCK_ANGLE);
-  buzzerOn(BUZZER_LOCK_FREQ_HZ);
 }
 
 static void enterHit(unsigned long now) {
   currentState = STATE_HIT;
   stateEnterMs = now;
-  lastLedToggleMs = now;
-  lockChirpActive = false;
-  hitServoReturned = false;
-  hitBuzzerPhase = 0U;
   setLed(true);
-  turretServo.write(SERVO_HIT_ANGLE);
-  buzzerOn(BUZZER_HIT_FREQ_1_HZ);
 }
 
 static void handleCommand(const char *cmd, unsigned long now) {
@@ -145,59 +110,21 @@ static void pollSerial(unsigned long now) {
 }
 
 static void updateState(unsigned long now) {
-  if (currentState == STATE_LOCK) {
-    if (lockChirpActive && (now - stateEnterMs) >= LOCK_CHIRP_DURATION_MS) {
-      buzzerOff();
-      lockChirpActive = false;
-    }
-    if ((now - lastLedToggleMs) >= LOCK_BLINK_INTERVAL_MS) {
-      lastLedToggleMs = now;
-      setLed(!ledOn);
-    }
-  } else if (currentState == STATE_HIT) {
+  if (currentState == STATE_HIT) {
     const unsigned long elapsed = now - stateEnterMs;
-
-    if (!hitServoReturned && elapsed >= HIT_SERVO_SWEEP_MS) {
-      turretServo.write(SERVO_IDLE_ANGLE);
-      hitServoReturned = true;
-    }
-
-    if (elapsed < HIT_SERVO_SWEEP_MS) {
-      if ((now - lastLedToggleMs) >= HIT_LED_PULSE_MS) {
-        lastLedToggleMs = now;
-        setLed(!ledOn);
-      }
-    } else if (!ledOn) {
-      setLed(true);
-    }
-
-    if (hitBuzzerPhase == 0U && elapsed >= HIT_BURST_1_END_MS) {
-      buzzerOff();
-      hitBuzzerPhase = 1U;
-    } else if (hitBuzzerPhase == 1U && elapsed >= HIT_BURST_2_START_MS) {
-      buzzerOn(BUZZER_HIT_FREQ_2_HZ);
-      hitBuzzerPhase = 2U;
-    } else if (hitBuzzerPhase == 2U && elapsed >= HIT_BURST_2_END_MS) {
-      buzzerOff();
-      hitBuzzerPhase = 3U;
+    if (elapsed >= HIT_TOTAL_MS) {
+      enterIdle();
+    } else if (elapsed >= HIT_BLINK_ON_MS && ledOn) {
+      setLed(false);
     }
   }
 }
 
 void setup() {
   Serial.begin(SERIAL_BAUD);
-  pinMode(PIN_LED, OUTPUT);
-  pinMode(PIN_BUZZER, OUTPUT);
-  digitalWrite(PIN_LED, LOW);
-  digitalWrite(PIN_BUZZER, LOW);
-
-  // Use LEDC timer 1 to avoid colliding with timer 0 used by tone() on arduino-esp32 v2.x
-  ESP32PWM::allocateTimer(1);
-  turretServo.setPeriodHertz(50);
-  turretServo.attach(PIN_SERVO, 500, 2400);
-
-  lastValidCmdMs = millis();
+  pinMode(LED_PIN, OUTPUT);
   enterIdle();
+  lastValidCmdMs = millis();
   Serial.println("READY");
 }
 
