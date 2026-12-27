@@ -26,6 +26,9 @@ const COLOR_TEXT_MUTED := Color(0.55, 0.74, 0.84, 0.85)
 @export var transparent_backdrop: bool = false
 
 var status_banner: String = ""
+var mouse_captured: bool = true
+var camera_mode_label: String = "FPS"
+var drone_mode_active: bool = false
 
 var _logic: HudLogicScript = HudLogicScript.new()
 var _rx_udp: PacketPeerUDP = PacketPeerUDP.new()
@@ -38,7 +41,7 @@ var _last_event_label: String = "IDLE"
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var bind_err: Error = _rx_udp.bind(listen_port, listen_host)
 	if bind_err == OK:
@@ -62,22 +65,35 @@ func _exit_tree() -> void:
 		_tx_ready = false
 
 
+func _is_mouse_currently_captured() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return mouse_captured
+	return Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+
+
 func _input(event: InputEvent) -> void:
-	if InputMap.has_action("fire") and event.is_action_pressed("fire", false):
-		_fire_queued = true
-		return
-	if event.is_action_pressed("ui_accept", false):
-		_fire_queued = true
-		return
-	if event is InputEventKey:
-		var key_ev: InputEventKey = event
-		if key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_SPACE:
-			_fire_queued = true
-			return
 	if event is InputEventMouseButton:
 		var mouse_ev: InputEventMouseButton = event
 		if mouse_ev.pressed and mouse_ev.button_index == MOUSE_BUTTON_LEFT:
+			if _is_mouse_currently_captured():
+				_fire_queued = true
+		return
+
+	if event is InputEventKey:
+		var key_ev: InputEventKey = event
+		if not key_ev.pressed or key_ev.echo:
+			return
+		if key_ev.keycode == KEY_SPACE:
+			if not drone_mode_active:
+				_fire_queued = true
+			return
+		if key_ev.keycode == KEY_ENTER or key_ev.keycode == KEY_KP_ENTER:
 			_fire_queued = true
+			return
+		return
+
+	if InputMap.has_action("fire") and event.is_action_pressed("fire", false):
+		_fire_queued = true
 
 
 func _process(delta: float) -> void:
@@ -402,10 +418,33 @@ func _draw_status_panels(vp: Vector2, font: Font) -> void:
 			COLOR_CYAN
 		)
 
+	# Tiny mouse-unlock hint shown ONLY when cursor is unlocked (MOUSE_MODE_VISIBLE).
+	if not _is_mouse_currently_captured():
+		var unlock_hint: String = "CLICK SCREEN TO LOCK MOUSE | ESC: UNLOCK"
+		var uh_w: float = font.get_string_size(unlock_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var pill_w: float = uh_w + 22.0
+		var pill_h: float = 24.0
+		var pill_rect := Rect2((vp.x - pill_w) * 0.5, 28.0, pill_w, pill_h)
+		draw_rect(pill_rect, COLOR_PANEL_BG, true)
+		draw_rect(pill_rect, COLOR_AMBER, false, 1.4)
+		draw_string(
+			font,
+			Vector2((vp.x - uh_w) * 0.5, 44.5),
+			unlock_hint,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			13,
+			COLOR_AMBER
+		)
+
 	# Bottom hint bar.
-	var hint: String = "[SPACE / LEFT CLICK] FIRE   |   LOCK: CONF >= 60%% FOR 1.00s   |   UDP IN :%d / OUT :%d" % [
-		listen_port, target_port
+	var hint: String = "[LEFT CLICK / SPACE] FIRE  |  [V] %s  |  [ESC/TAB] UNLOCK  |  LOCK: CONF >= 60%% FOR 1.00s  |  UDP :%d/:%d" % [
+		camera_mode_label, listen_port, target_port
 	]
+	if drone_mode_active:
+		hint = "[LEFT CLICK] FIRE  |  [WASD + SPACE/E UP + CTRL/Q DOWN] %s  |  [V] MODE  |  [ESC/TAB] UNLOCK  |  LOCK: >= 60%% 1.00s  |  UDP :%d/:%d" % [
+			camera_mode_label, listen_port, target_port
+		]
 	var hw: float = font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	draw_string(
 		font,

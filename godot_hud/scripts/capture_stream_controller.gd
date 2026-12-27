@@ -57,6 +57,13 @@ func _ready() -> void:
 	_output_dir = CaptureLogicScript.resolve_dataset_raw_dir(proj_dir)
 	DirAccess.make_dir_recursive_absolute(_output_dir)
 
+	var win: Window = get_window()
+	if win != null:
+		if not win.focus_entered.is_connected(_on_window_focus_entered):
+			win.focus_entered.connect(_on_window_focus_entered)
+		if not win.focus_exited.is_connected(_on_window_focus_exited):
+			win.focus_exited.connect(_on_window_focus_exited)
+
 	_apply_session_and_scan()
 	_refresh_hud_banner()
 
@@ -82,18 +89,56 @@ func _parse_cli_args() -> void:
 
 
 func _exit_tree() -> void:
+	var win: Window = get_window()
+	if win != null:
+		if win.focus_entered.is_connected(_on_window_focus_entered):
+			win.focus_entered.disconnect(_on_window_focus_entered)
+		if win.focus_exited.is_connected(_on_window_focus_exited):
+			win.focus_exited.disconnect(_on_window_focus_exited)
 	if _tcp.get_status() != StreamPeerTCP.STATUS_NONE:
 		_tcp.disconnect_from_host()
 
 
+func _on_window_focus_entered() -> void:
+	if _world != null and _world.has_method("handle_window_focus_changed"):
+		_world.call("handle_window_focus_changed", true)
+
+
+func _on_window_focus_exited() -> void:
+	if _world != null and _world.has_method("handle_window_focus_changed"):
+		_world.call("handle_window_focus_changed", false)
+
+
+func _notification(what: int) -> void:
+	if _world == null or not _world.has_method("handle_window_focus_changed"):
+		return
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
+			_world.call("handle_window_focus_changed", true)
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			_world.call("handle_window_focus_changed", false)
+
+
 func _input(event: InputEvent) -> void:
 	if _world != null and _world.has_method("handle_camera_input"):
-		if event is InputEventMouseButton or event is InputEventMouseMotion:
-			_world.call("handle_camera_input", event)
-		elif event is InputEventKey:
+		var forward_to_camera: bool = (event is InputEventMouseButton) or (event is InputEventMouseMotion)
+		if not forward_to_camera and event is InputEventKey:
 			var cam_ke: InputEventKey = event
-			if cam_ke.pressed and not cam_ke.echo and cam_ke.keycode == KEY_R:
-				_world.call("handle_camera_input", event)
+			if cam_ke.pressed and not cam_ke.echo and (
+				cam_ke.keycode == KEY_ESCAPE
+				or cam_ke.keycode == KEY_TAB
+				or cam_ke.keycode == KEY_V
+				or cam_ke.keycode == KEY_R
+			):
+				forward_to_camera = true
+		if forward_to_camera:
+			var consumed: bool = bool(_world.call("handle_camera_input", event))
+			if consumed:
+				var vp: Viewport = get_viewport()
+				if vp != null:
+					vp.set_input_as_handled()
+				_refresh_hud_banner()
+				return
 
 	if not (event is InputEventKey):
 		return
@@ -272,10 +317,26 @@ func _refresh_hud_banner() -> void:
 		else:
 			stream_state = "WAIT :%d" % stream_port
 
+	var mode_label: String = "FPS"
+	var drone_active: bool = false
+	var captured: bool = Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+	if _world != null:
+		if _world.has_method("get_camera_mode_name"):
+			mode_label = String(_world.call("get_camera_mode_name"))
+		if _world.has_method("is_drone_mode"):
+			drone_active = bool(_world.call("is_drone_mode"))
+		if _world.has_method("is_mouse_captured"):
+			captured = bool(_world.call("is_mouse_captured"))
+
+	_hud.set("camera_mode_label", mode_label)
+	_hud.set("drone_mode_active", drone_active)
+	_hud.set("mouse_captured", captured)
+
 	var auto_label: String = "AUTO:ON" if _auto_capture_active else "AUTO:OFF"
 	var session_tag: String = "%s_s%02d" % [_current_env_name(), _session_num]
 	var saved_suffix: String = " (%s)" % _last_saved_name if not _last_saved_name.is_empty() else ""
-	var banner: String = "CAPTURE %s | SAVED:%d%s | %s | STREAM:%s | [WASD+RMB]CAM [F6]ENV [F7]SESS [F8]RAND [F9]SHOT [F10]AUTO [F11]STREAM" % [
+	var banner: String = "MODE:%s | %s | SAVED:%d%s | %s | STREAM:%s | [WASD+MOUSE]LOOK [V]MODE [ESC]UNLOCK [F6-F11]CAP" % [
+		mode_label,
 		session_tag,
 		_saved_count,
 		saved_suffix,

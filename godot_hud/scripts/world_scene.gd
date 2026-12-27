@@ -10,9 +10,23 @@ extends Node3D
 
 const CaptureLogicScript := preload("res://scripts/capture_logic.gd")
 
-@export var interactive_camera_enabled: bool = true
+enum CameraMode { FPS, DRONE }
+
+const PITCH_MIN: float = -1.45
+const PITCH_MAX: float = 1.35
+
+@export var interactive_camera_enabled: bool = true:
+	set(value):
+		interactive_camera_enabled = value
+		if not value:
+			_auto_capture_grace_timer = 0.0
+			_headless_mouse_captured = false
+			if is_inside_tree() and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+@export var camera_mode: CameraMode = CameraMode.FPS
 @export var move_speed: float = 1.6
-@export var mouse_sensitivity: float = 0.0045
+@export var mouse_sensitivity: float = 0.0035
 @export var key_look_speed: float = 1.6
 
 @onready var camera: Camera3D = $Camera3D
@@ -30,7 +44,11 @@ var current_session_seed: int = 4201
 var _table_top_y: float = 0.0
 var _yaw: float = 0.0
 var _pitch: float = -0.35
-var _rotating_camera: bool = false
+var _fps_eye_y: float = 0.58
+var _user_unlocked_mouse: bool = false
+var _headless_mouse_captured: bool = false
+var _auto_capture_grace_timer: float = 1.5
+var _last_handled_event_id: int = -1
 var _default_cam_pos: Vector3 = Vector3(0.0, 0.58, 1.35)
 var _default_cam_target: Vector3 = Vector3(0.0, 0.12, 0.0)
 
@@ -40,6 +58,83 @@ func _ready() -> void:
 	configure_session(current_env, current_session_num, current_session_seed)
 	randomize_targets_interactive(current_session_seed + 11, false)
 	reset_camera()
+	if interactive_camera_enabled:
+		capture_mouse()
+		call_deferred("_deferred_auto_capture")
+
+
+func _deferred_auto_capture() -> void:
+	if interactive_camera_enabled and not _user_unlocked_mouse:
+		capture_mouse()
+
+
+func _notification(what: int) -> void:
+	if not interactive_camera_enabled:
+		return
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
+			handle_window_focus_changed(true)
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			handle_window_focus_changed(false)
+
+
+func handle_window_focus_changed(focused: bool) -> void:
+	if not interactive_camera_enabled:
+		return
+	if focused:
+		if not _user_unlocked_mouse:
+			call_deferred("capture_mouse")
+	else:
+		release_mouse(false)
+
+
+func capture_mouse() -> void:
+	if not interactive_camera_enabled:
+		return
+	_user_unlocked_mouse = false
+	_headless_mouse_captured = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func release_mouse(user_initiated: bool = false) -> void:
+	if user_initiated:
+		_user_unlocked_mouse = true
+		_auto_capture_grace_timer = 0.0
+	_headless_mouse_captured = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+func toggle_mouse_capture() -> void:
+	if not interactive_camera_enabled:
+		return
+	if is_mouse_captured():
+		release_mouse(true)
+	else:
+		capture_mouse()
+
+
+func is_mouse_captured() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return _headless_mouse_captured
+	return Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+
+
+func is_drone_mode() -> bool:
+	return camera_mode == CameraMode.DRONE
+
+
+func get_camera_mode_name() -> String:
+	return "DRONE" if camera_mode == CameraMode.DRONE else "FPS"
+
+
+func toggle_camera_mode() -> void:
+	if camera_mode == CameraMode.FPS:
+		camera_mode = CameraMode.DRONE
+	else:
+		camera_mode = CameraMode.FPS
+		if camera != null:
+			_fps_eye_y = clampf(camera.position.y, 0.28, 1.35)
+			camera.position.y = _fps_eye_y
 
 
 func _setup_world_environment() -> void:
@@ -56,55 +151,114 @@ func _setup_world_environment() -> void:
 	world_env.environment = env
 
 
-func handle_camera_input(event: InputEvent) -> void:
-	if not interactive_camera_enabled:
-		return
+func handle_camera_input(event: InputEvent) -> bool:
+	if not interactive_camera_enabled or event == null:
+		return false
+
+	var eid: int = event.get_instance_id()
+	if eid == _last_handled_event_id:
+		return false
+
+	if event is InputEventMouseMotion:
+		if is_mouse_captured():
+			_last_handled_event_id = eid
+			var mm: InputEventMouseMotion = event
+			_yaw -= mm.relative.x * mouse_sensitivity
+			_pitch = clampf(_pitch - mm.relative.y * mouse_sensitivity, PITCH_MIN, PITCH_MAX)
+			_apply_camera_angles()
+			return true
+		return false
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			_rotating_camera = mb.pressed
-	elif event is InputEventMouseMotion and _rotating_camera:
-		var mm: InputEventMouseMotion = event
-		_yaw -= mm.relative.x * mouse_sensitivity
-		_pitch = clampf(_pitch - mm.relative.y * mouse_sensitivity, -1.25, 0.75)
-		_apply_camera_angles()
-	elif event is InputEventKey:
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not is_mouse_captured():
+			_last_handled_event_id = eid
+			capture_mouse()
+			return true
+		return false
+
+	if event is InputEventKey:
 		var ke: InputEventKey = event
-		if ke.pressed and not ke.echo and ke.keycode == KEY_R:
-			reset_camera()
+		if not ke.pressed or ke.echo:
+			return false
+		match ke.keycode:
+			KEY_ESCAPE, KEY_TAB:
+				_last_handled_event_id = eid
+				toggle_mouse_capture()
+				return true
+			KEY_V:
+				_last_handled_event_id = eid
+				toggle_camera_mode()
+				return true
+			KEY_R:
+				_last_handled_event_id = eid
+				reset_camera()
+				return true
+
+	return false
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	handle_camera_input(event)
+func _input(event: InputEvent) -> void:
+	if handle_camera_input(event):
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
 
 
 func _process(delta: float) -> void:
 	if not interactive_camera_enabled:
 		return
 
-	var move_dir := Vector3.ZERO
-	var forward: Vector3 = -camera.global_transform.basis.z
-	var right: Vector3 = camera.global_transform.basis.x
+	if _auto_capture_grace_timer > 0.0:
+		_auto_capture_grace_timer -= delta
+		if not _user_unlocked_mouse and not is_mouse_captured():
+			if DisplayServer.get_name() != "headless" and DisplayServer.window_is_focused():
+				capture_mouse()
 
-	if Input.is_key_pressed(KEY_W):
-		move_dir += forward
-	if Input.is_key_pressed(KEY_S):
-		move_dir -= forward
-	if Input.is_key_pressed(KEY_D):
-		move_dir += right
-	if Input.is_key_pressed(KEY_A):
-		move_dir -= right
-	if Input.is_key_pressed(KEY_E):
-		move_dir += Vector3.UP
-	if Input.is_key_pressed(KEY_Q):
-		move_dir -= Vector3.UP
+	var move_dir := Vector3.ZERO
+	if camera_mode == CameraMode.FPS:
+		var fwd_3d: Vector3 = -camera.global_transform.basis.z
+		var forward := Vector3(fwd_3d.x, 0.0, fwd_3d.z)
+		if forward.length_squared() > 0.0001:
+			forward = forward.normalized()
+		var right_3d: Vector3 = camera.global_transform.basis.x
+		var right := Vector3(right_3d.x, 0.0, right_3d.z)
+		if right.length_squared() > 0.0001:
+			right = right.normalized()
+
+		if Input.is_key_pressed(KEY_W):
+			move_dir += forward
+		if Input.is_key_pressed(KEY_S):
+			move_dir -= forward
+		if Input.is_key_pressed(KEY_D):
+			move_dir += right
+		if Input.is_key_pressed(KEY_A):
+			move_dir -= right
+	else:
+		var forward: Vector3 = -camera.global_transform.basis.z
+		var right: Vector3 = camera.global_transform.basis.x
+
+		if Input.is_key_pressed(KEY_W):
+			move_dir += forward
+		if Input.is_key_pressed(KEY_S):
+			move_dir -= forward
+		if Input.is_key_pressed(KEY_D):
+			move_dir += right
+		if Input.is_key_pressed(KEY_A):
+			move_dir -= right
+		if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E):
+			move_dir += Vector3.UP
+		if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Q):
+			move_dir -= Vector3.UP
 
 	if move_dir.length_squared() > 0.0001:
 		camera.position += move_dir.normalized() * move_speed * delta
 		camera.position.x = clampf(camera.position.x, -2.4, 2.4)
-		camera.position.y = clampf(camera.position.y, 0.14, 1.85)
 		camera.position.z = clampf(camera.position.z, -1.4, 2.8)
+		if camera_mode == CameraMode.FPS:
+			camera.position.y = _fps_eye_y
+		else:
+			camera.position.y = clampf(camera.position.y, 0.14, 1.85)
 
 	var yaw_delta: float = 0.0
 	var pitch_delta: float = 0.0
@@ -119,19 +273,20 @@ func _process(delta: float) -> void:
 
 	if absf(yaw_delta) > 0.0 or absf(pitch_delta) > 0.0:
 		_yaw += yaw_delta
-		_pitch = clampf(_pitch + pitch_delta, -1.25, 0.75)
+		_pitch = clampf(_pitch + pitch_delta, PITCH_MIN, PITCH_MAX)
 		_apply_camera_angles()
 
 
 func reset_camera() -> void:
 	camera.position = _default_cam_pos
+	_fps_eye_y = clampf(_default_cam_pos.y, 0.28, 1.35)
 	camera.look_at(_default_cam_target, Vector3.UP)
 	_sync_angles_from_camera()
 
 
 func _sync_angles_from_camera() -> void:
 	var euler: Vector3 = camera.rotation
-	_pitch = clampf(euler.x, -1.25, 0.75)
+	_pitch = clampf(euler.x, PITCH_MIN, PITCH_MAX)
 	_yaw = euler.y
 
 

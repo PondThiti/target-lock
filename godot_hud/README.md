@@ -33,8 +33,11 @@ godot --path godot_hud res://scenes/batch_capture.tscn -- --count 300 --seed 42 
 
 | Action | Input | Behavior |
 |---|---|---|
-| Fire | `Space`, `Left Mouse Click`, or `Enter` | While **LOCKED**: `combo += 1`, `score += 100 * combo`, hit FX, sends `hit`. While **NOT LOCKED**: resets `combo = 0`. |
-| Move Camera | `WASD` + `Q`/`E`, `Right Click` drag or Arrow keys, `R` reset | Moves the 3D world camera smoothly. |
+| Aim / Look | Move Mouse (no Right-Click needed) or Arrow keys | True mouse-look in both `FPS` and `DRONE` modes; auto-captures mouse on startup and focus-in. |
+| Lock / Unlock Mouse | `Esc` or `Tab` / `Left Click` while unlocked | `Esc`/`Tab` toggles `MOUSE_MODE_VISIBLE` <-> `MOUSE_MODE_CAPTURED`; Left-Click while unlocked recaptures cursor without firing. |
+| Toggle Camera Mode | `V` | Toggles `FPS` (grounded horizontal `WASD`) <-> `DRONE` (`WASD` 3D flight + `Space`/`E` up + `Ctrl`/`Q` down). |
+| Move / Reset Camera | `WASD` (+ `Space`/`E` up, `Ctrl`/`Q` down in `DRONE`), `R` reset | Moves the 3D `CleanViewport` camera smoothly (`640x360` clean stream stays 100% synced). |
+| Fire | `Left Click` (while mouse captured), `Space` (`FPS` mode), or `Enter` | While **LOCKED**: `combo += 1`, `score += 100 * combo`, hit FX, sends `hit`. While **NOT LOCKED**: resets `combo = 0`. |
 | Cycle Environment | `F6` | Cycles `envA` -> `envB` -> `envC`. |
 | Next Session | `F7` | Advances `s01` -> `s02` -> ... with new lighting/palette/clutter. |
 | Randomize Targets | `F8` (`Shift+F8` empty BG) | Spawns varied `bottle`/`cup`/`cell phone` layouts (or empty hard negative). |

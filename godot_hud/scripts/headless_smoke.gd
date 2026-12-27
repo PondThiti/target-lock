@@ -7,6 +7,7 @@ const HudLogicScript := preload("res://scripts/hud_logic.gd")
 const CaptureLogicScript := preload("res://scripts/capture_logic.gd")
 
 var _failures: Array[String] = []
+var _tests_done: bool = false
 
 
 func _initialize() -> void:
@@ -20,6 +21,14 @@ func _initialize() -> void:
 	_test_batch_plan_diversity_and_empty_ratio()
 	_test_capture_scenes_load_cleanly()
 
+
+func _process(_delta: float) -> bool:
+	if _tests_done:
+		return true
+	_tests_done = true
+
+	_test_mouse_look_and_fps_drone_modes()
+
 	if _failures.is_empty():
 		print("PASS")
 		quit(0)
@@ -28,6 +37,7 @@ func _initialize() -> void:
 			push_error("SMOKE FAIL: " + msg)
 			print("FAIL: " + msg)
 		quit(1)
+	return true
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -289,4 +299,152 @@ func _test_capture_scenes_load_cleanly() -> void:
 					_check(hud_node != null, "main.tscn must contain MainHUD")
 					if clean_vp != null and hud_node != null:
 						_check(not clean_vp.is_ancestor_of(hud_node), "MainHUD must NEVER be inside CleanViewport")
+				elif scene_path == "res://scenes/batch_capture.tscn":
+					var batch_world: Node = inst.get_node_or_null("CleanViewport/WorldScene")
+					_check(batch_world != null, "batch_capture.tscn must contain WorldScene")
+					if batch_world != null:
+						_check(not bool(batch_world.get("interactive_camera_enabled")),
+							"batch_capture.tscn WorldScene must disable interactive_camera_enabled")
 				inst.free()
+
+
+func _make_key_event(keycode: Key, pressed: bool = true) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = keycode
+	ev.pressed = pressed
+	ev.echo = false
+	return ev
+
+
+func _make_mouse_button_event(button: MouseButton, pressed: bool = true) -> InputEventMouseButton:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = pressed
+	return ev
+
+
+func _make_mouse_motion_event(rel: Vector2) -> InputEventMouseMotion:
+	var ev := InputEventMouseMotion.new()
+	ev.relative = rel
+	ev.button_mask = 0
+	return ev
+
+
+func _test_mouse_look_and_fps_drone_modes() -> void:
+	var packed: Resource = ResourceLoader.load("res://scenes/main.tscn")
+	_check(packed is PackedScene, "main.tscn must load for mouse-look test")
+	if not (packed is PackedScene):
+		return
+
+	var inst: Control = (packed as PackedScene).instantiate() as Control
+	_check(inst != null, "main.tscn must instantiate as Control")
+	if inst == null:
+		return
+
+	# Disable TCP outbound connection during headless smoke test.
+	var csc: Node = inst.get_node_or_null("CaptureStreamController")
+	if csc != null:
+		csc.set("stream_enabled", false)
+
+	root.add_child(inst)
+
+	var container: Control = inst.get_node_or_null("CleanViewportContainer") as Control
+	var hud_node: Control = inst.get_node_or_null("MainHUD") as Control
+	var world: Node = inst.get_node_or_null("CleanViewportContainer/CleanViewport/WorldScene")
+	_check(container != null and hud_node != null and world != null and csc != null,
+		"main.tscn must expose CleanViewportContainer, MainHUD, WorldScene, CaptureStreamController")
+
+	if container != null and hud_node != null and world != null and csc != null:
+		# 1. All fullscreen controls must ignore mouse events so HUD never swallows look/clicks.
+		_check(inst.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Main mouse_filter must be MOUSE_FILTER_IGNORE")
+		_check(container.mouse_filter == Control.MOUSE_FILTER_IGNORE, "CleanViewportContainer mouse_filter must be MOUSE_FILTER_IGNORE")
+		_check(hud_node.mouse_filter == Control.MOUSE_FILTER_IGNORE, "MainHUD mouse_filter must be MOUSE_FILTER_IGNORE")
+
+		# 2. Auto-capture on startup -> mouse motion rotates camera WITHOUT Right-Click pressed.
+		_check(bool(world.call("is_mouse_captured")), "WorldScene must auto-capture mouse on startup")
+		var cam: Camera3D = world.get_node("Camera3D") as Camera3D
+		var rot_before: Vector3 = cam.rotation
+
+		csc.call("_input", _make_mouse_motion_event(Vector2(50.0, -30.0)))
+		var rot_after_1: Vector3 = cam.rotation
+		_check(not is_equal_approx(rot_after_1.y, rot_before.y),
+			"Mouse motion without RMB must rotate yaw (before=%f after=%f)" % [rot_before.y, rot_after_1.y])
+		_check(not is_equal_approx(rot_after_1.x, rot_before.x),
+			"Mouse motion without RMB must rotate pitch (before=%f after=%f)" % [rot_before.x, rot_after_1.x])
+
+		# Direct _input on WorldScene also rotates without RMB.
+		world.call("_input", _make_mouse_motion_event(Vector2(-25.0, 15.0)))
+		var rot_after_2: Vector3 = cam.rotation
+		_check(not is_equal_approx(rot_after_2.y, rot_after_1.y),
+			"WorldScene._input mouse motion without RMB must rotate yaw")
+		_check(not is_equal_approx(rot_after_2.x, rot_after_1.x),
+			"WorldScene._input mouse motion without RMB must rotate pitch")
+
+		# 3. ESC unlocks mouse; motion while unlocked must NOT rotate camera.
+		csc.call("_input", _make_key_event(KEY_ESCAPE, true))
+		_check(not bool(world.call("is_mouse_captured")), "ESC must unlock mouse")
+		var rot_unlocked: Vector3 = cam.rotation
+		csc.call("_input", _make_mouse_motion_event(Vector2(80.0, 40.0)))
+		_check(is_equal_approx(cam.rotation.y, rot_unlocked.y) and is_equal_approx(cam.rotation.x, rot_unlocked.x),
+			"Mouse motion while unlocked must not rotate camera")
+
+		# Focus-in while user-unlocked must NOT force capture back.
+		world.call("handle_window_focus_changed", true)
+		_check(not bool(world.call("is_mouse_captured")), "Focus-in must respect explicit ESC unlock")
+
+		# 4. Left-Click while unlocked recaptures mouse and does NOT fire HIT.
+		hud_node.set("_fire_queued", false)
+		var recapture_click: InputEventMouseButton = _make_mouse_button_event(MOUSE_BUTTON_LEFT, true)
+		var consumed_recapture: bool = bool(world.call("handle_camera_input", recapture_click))
+		_check(consumed_recapture, "Left-Click while unlocked must be consumed for mouse recapture")
+		_check(bool(world.call("is_mouse_captured")), "Left-Click while unlocked must recapture mouse")
+		_check(not bool(hud_node.get("_fire_queued")), "Recapture click must NOT queue fire")
+
+		# Left-Click while ALREADY captured must NOT be consumed by camera and MUST queue fire in HUD.
+		csc.call("_refresh_hud_banner")
+		var fire_click: InputEventMouseButton = _make_mouse_button_event(MOUSE_BUTTON_LEFT, true)
+		var consumed_fire: bool = bool(world.call("handle_camera_input", fire_click))
+		_check(not consumed_fire, "Left-Click while captured must pass through to HUD fire")
+		hud_node.call("_input", fire_click)
+		_check(bool(hud_node.get("_fire_queued")), "Left-Click while captured must queue fire in HUD")
+		hud_node.set("_fire_queued", false)
+
+		# 5. TAB toggles unlock <-> lock.
+		csc.call("_input", _make_key_event(KEY_TAB, true))
+		_check(not bool(world.call("is_mouse_captured")), "TAB must unlock captured mouse")
+		csc.call("_input", _make_key_event(KEY_TAB, true))
+		_check(bool(world.call("is_mouse_captured")), "Second TAB must re-capture mouse")
+
+		# 6. Focus-out releases mouse cleanly without locking user out on focus-in.
+		world.call("handle_window_focus_changed", false)
+		_check(not bool(world.call("is_mouse_captured")), "Focus-out must release mouse")
+		_check(not bool(world.get("_user_unlocked_mouse")), "Focus-out must not set _user_unlocked_mouse")
+		world.call("capture_mouse")
+		_check(bool(world.call("is_mouse_captured")), "Mouse must re-capture after focus return")
+
+		# 7. V toggles FPS <-> DRONE; Space fires only in FPS mode (ascends in DRONE mode).
+		_check(String(world.call("get_camera_mode_name")) == "FPS", "Default camera mode must be FPS")
+		csc.call("_input", _make_key_event(KEY_V, true))
+		_check(String(world.call("get_camera_mode_name")) == "DRONE", "V must toggle camera mode to DRONE")
+		_check(bool(hud_node.get("drone_mode_active")), "HUD drone_mode_active must sync true in DRONE mode")
+
+		# Mouse look still rotates cleanly in DRONE mode without RMB!
+		var rot_drone: Vector3 = cam.rotation
+		csc.call("_input", _make_mouse_motion_event(Vector2(30.0, 20.0)))
+		_check(not is_equal_approx(cam.rotation.y, rot_drone.y), "Mouse motion without RMB must rotate yaw in DRONE mode")
+		_check(not is_equal_approx(cam.rotation.x, rot_drone.x), "Mouse motion without RMB must rotate pitch in DRONE mode")
+
+		# Space in DRONE mode must NOT fire HUD.
+		hud_node.set("_fire_queued", false)
+		hud_node.call("_input", _make_key_event(KEY_SPACE, true))
+		_check(not bool(hud_node.get("_fire_queued")), "SPACE in DRONE mode must ascend, not queue HUD fire")
+
+		# Toggle back to FPS -> Space fires HUD.
+		csc.call("_input", _make_key_event(KEY_V, true))
+		_check(String(world.call("get_camera_mode_name")) == "FPS", "Second V must toggle back to FPS")
+		_check(not bool(hud_node.get("drone_mode_active")), "HUD drone_mode_active must sync false in FPS mode")
+		hud_node.call("_input", _make_key_event(KEY_SPACE, true))
+		_check(bool(hud_node.get("_fire_queued")), "SPACE in FPS mode must queue HUD fire")
+
+	root.remove_child(inst)
+	inst.free()
