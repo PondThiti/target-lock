@@ -26,14 +26,20 @@ python -c "import torch, ultralytics, serial; print('cuda:', torch.cuda.is_avail
 
 ---
 
-## 2. S3 Data Gate — Collect & Annotate 200–500 Images (M1)
-Follow `docs/CAPTURE_GUIDE.md` strictly:
-1. Shoot **200–500 photos** across `bottle`, `cup`, `cell phone` + **~10% empty backgrounds**.
-2. Name files by capture session: `<session>_<number>.jpg` (e.g., `deskA_001.jpg`, `cafeB_014.jpg`) — keep each lighting/location batch in its own session prefix so train/val/test never leak!
-3. Annotate tight bounding boxes in **Label Studio** using exact class labels: `bottle`, `cup`, `cell phone` (leave empty backgrounds with zero boxes).
-4. Export from Label Studio in **YOLO** format (`images/`, `labels/`, `classes.txt`) into:
-   ```text
-   dataset/raw/
+## 2. S3 Data Gate — Collect & Annotate 200–500 Images (M1 / M3)
+Follow `docs/CAPTURE_GUIDE.md` strictly (either real photos OR Godot 4 clean-viewport captures):
+1. **Option A (Godot 4 Clean Capture — recommended for end-to-end Godot alignment)**:
+   ```powershell
+   # Batch randomized 300 clean 640x360 .jpg across envA/envB/envC (12 sessions, 8% empty BG):
+   godot --path godot_hud res://scenes/batch_capture.tscn -- --count 300 --seed 42 --sessions-per-env 4 --empty-ratio 0.08
+   # Or Interactive mode: godot --path godot_hud (WASD+RMB camera, F6 env, F7 session, F8 randomize, F9 shot, F10 auto 0.5s)
+   python -m training.prepare_dataset --raw dataset/raw --verify --expected-size 640 360 --min-sessions 8
+   ```
+2. **Option B (Real Camera Photos)**: Shoot **200–500 photos** across `bottle`, `cup`, `cell phone` + **~10% empty backgrounds** named `<session>_<number>.jpg` (e.g., `deskA_001.jpg`).
+3. Annotate tight bounding boxes manually in **Label Studio** (Local Files -> `dataset/raw` -> `Load Preview` -> `Sync`) using exact class labels: `bottle`, `cup`, `cell phone` (submit empty backgrounds with zero boxes).
+4. Export from Label Studio in **YOLO** format (`.zip`) and merge cleanly into `dataset/raw/`:
+   ```powershell
+   python -m training.prepare_dataset --raw dataset/raw --import-ls path\to\label_studio_yolo.zip --verify
    ```
 5. Verify image count:
    ```powershell
@@ -70,13 +76,15 @@ python training/errors.py --data dataset/data.yaml --split test --weights traini
 # 1) Headless logic smoke test (expect "PASS")
 godot --headless --path godot_hud --script res://scripts/headless_smoke.gd
 
-# 2) Live mock end-to-end (open 2 terminals)
-# Terminal 1:
-godot --path godot_hud
+# 2) Live end-to-end with Godot Clean Viewport -> Python Bridge -> Godot HUD -> ESP32 (open 2 terminals)
+# Terminal 1 (mock detections first, or real YOLO weights after S4):
+python -m bridge.main --source godot --mock-detections --mock-serial --fps 30
+# (With real YOLO26 weights + ESP32 on COM3):
+# python -m bridge.main --source godot --weights training/runs/yolo26n_custom/weights/best.pt --serial-port COM3 --baud 115200
 # Terminal 2:
-python -m bridge.main --mock-detections --mock-serial --fps 30
+godot --path godot_hud
 ```
-Verify in Godot window: box scales to center, lock ring fills in `1.0 s` (`conf >= 0.6`), `Space` / Left Click triggers fire effect and increments `score = 100 * combo`, stopping Terminal 2 clears boxes after `0.5 s` (`NO SIGNAL`).
+Verify in Godot window: box scales to center, lock ring fills in `1.0 s` (`conf >= 0.6`), `Space` / Left Click triggers fire effect and increments `score = 100 * combo`, stopping Terminal 1 (`bridge.main`) clears boxes after `0.5 s` (`NO SIGNAL`).
 
 ---
 
