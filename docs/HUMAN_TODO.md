@@ -1,6 +1,6 @@
 # Remaining Human Steps (`docs/HUMAN_TODO.md`)
 
-Local environment (`torch_env` CUDA GPU), full test suite (`29/29 passed`), Godot 4.7.2 clean capture (`300` verified `640x360` `.jpg` images in `dataset/raw/`), and ESP32 firmware compile (`esp32:esp32 3.3.12`, 20% flash) are complete. Only the **3 human-in-the-loop checkpoints** below remain before automated Phase B training and final documentation.
+Local environment (`torch_env` CUDA GPU), full test suite (`29/29 passed`), Godot 4.7.2 clean capture (`300` verified `640x360` `.jpg` images in `dataset/raw/`), and bare ESP32 compile + flash to `COM6` (`ESP32-D0WD-V3 rev v3.1`, `Hash of data verified`) are complete. Only the **3 human-in-the-loop checkpoints** below remain before automated Phase B training and final documentation.
 
 ---
 
@@ -18,22 +18,19 @@ Local git identity is configured (`NomeDesu` / `pondthiti2006@gmail.com`) and `g
 
 ---
 
-## 2. Flash & Verify Bare ESP32 Hardware (`NOT VERIFIED`) (M2)
-Firmware already compiles cleanly with zero external libraries. Plug in your bare ESP32 DevKit V1 via USB (check port in Device Manager or `C:\Users\zeroy\miniconda3\envs\torch_env\python.exe -m serial.tools.list_ports`), then:
+## 2. Verify Bare ESP32 Serial & LED Behavior on `COM6` (`NOT VERIFIED`) (M2)
+Firmware is already **compiled and flashed** to `COM6` (`USB-SERIAL CH340`, `ESP32-D0WD-V3 rev v3.1`, `272,148 bytes = 20% flash`, `Hash of data verified`). Automated `pyserial` verification was blocked only because Arduino IDE 2.3.10's `serial-monitor` currently holds `COM6` (`PermissionError: Access is denied`).
 
-1. **Flash** via Arduino IDE (`C:\Users\zeroy\AppData\Local\Programs\arduino-ide\Arduino IDE.exe`, Board: `DOIT ESP32 DEVKIT V1` / `ESP32 Dev Module`) OR bundled `arduino-cli` (replace `COM3` with your detected port):
-   ```powershell
-   & "$env:LOCALAPPDATA\Programs\arduino-ide\resources\app\lib\backend\resources\arduino-cli.exe" upload -p COM3 --fqbn esp32:esp32:esp32 esp32_firmware
-   ```
-2. **Verify via Serial Monitor (`115200` baud, Newline `\n`)**:
-   - Press **EN/RST** -> `READY`, LED (`GPIO2`) OFF.
+1. **Test in your open Arduino IDE Serial Monitor (`COM6`, `115200` baud, Newline `\n`)**:
+   - Press **EN/RST** -> `READY`, onboard LED (`GPIO2`) OFF.
    - Send `LOCK` -> `ACK:LOCK`, LED **SOLID ON** -> wait `>2s` -> `IDLE_TIMEOUT`, LED **OFF**.
    - Send `HIT` -> `ACK:HIT`, LED blinks cleanly **1 time** (`150ms` ON / `150ms` OFF), then OFF.
    - Send `LOCK` then `IDLE` -> `ACK:LOCK`, `ACK:IDLE`, LED OFF immediately.
-3. **Close Serial Monitor** and verify from `torch_env` Python (`pyserial`):
+2. **Close Serial Monitor** in Arduino IDE (to release `COM6`) and run the automated `torch_env` Python (`pyserial`) check:
    ```powershell
-   & "$env:USERPROFILE\miniconda3\envs\torch_env\python.exe" -c "import time, serial; s=serial.Serial('COM3', 115200, timeout=1); time.sleep(2); s.reset_input_buffer(); [print(c.strip(), '->', (s.write(c.encode()), s.readline().decode().strip())[1]) for c in ('LOCK\n','HIT\n','IDLE\n')]; s.close()"
+   & "$env:USERPROFILE\miniconda3\envs\torch_env\python.exe" -c "import time, serial; s=serial.Serial('COM6', 115200, timeout=1); time.sleep(2); s.reset_input_buffer(); [print(c.strip(), '->', (s.write(c.encode()), s.readline().decode().strip())[1]) for c in ('LOCK\n','HIT\n','IDLE\n')]; s.close()"
    ```
+   *(If you ever need to re-flash manually: `& "$env:LOCALAPPDATA\Programs\arduino-ide\resources\app\lib\backend\resources\arduino-cli.exe" upload -p COM6 --fqbn esp32:esp32:esp32 esp32_firmware`)*
 
 ---
 
