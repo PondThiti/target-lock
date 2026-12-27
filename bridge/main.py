@@ -8,7 +8,8 @@ import socket
 import time
 from typing import Any, Protocol, Sequence
 
-from .detector import MockDetector, YoloDetector
+from .detector import WAIT_FOR_FRAME, GodotYoloDetector, MockDetector, YoloDetector
+from .godot_source import DEFAULT_GODOT_FRAME_HOST, DEFAULT_GODOT_FRAME_PORT
 from .protocol import (
     DEFAULT_HOST,
     DEFAULT_RECV_PORT,
@@ -137,6 +138,9 @@ class BridgeApp:
             return False
 
         detections = self.detector.next_detections()
+        if detections is WAIT_FOR_FRAME:
+            self.poll_events()
+            return True
         if detections is None:
             return False
 
@@ -212,7 +216,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
         prog="python -m bridge.main",
         description="YOLO26 -> Godot UDP -> ESP32 serial relay bridge",
     )
-    parser.add_argument("--source", default="0", help="Camera index or video path")
+    parser.add_argument(
+        "--source",
+        default="0",
+        help="Camera index, video path, or 'godot' for live Godot clean viewport stream",
+    )
+    parser.add_argument(
+        "--godot-frame-host",
+        default=DEFAULT_GODOT_FRAME_HOST,
+        help="TCP bind host when --source godot is used",
+    )
+    parser.add_argument(
+        "--godot-frame-port",
+        type=int,
+        default=DEFAULT_GODOT_FRAME_PORT,
+        help="TCP bind port when --source godot is used",
+    )
     parser.add_argument("--weights", default="yolo26n.pt", help="YOLO weights path")
     parser.add_argument("--conf", type=float, default=0.25, help="Detection confidence")
     parser.add_argument(
@@ -267,7 +286,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     detector: DetectionSource
-    if args.mock_detections:
+    source_is_godot = isinstance(args.source, str) and args.source.strip().lower() == "godot"
+    if source_is_godot and args.mock_detections:
+        mock_det = MockDetector()
+        detector = GodotYoloDetector(
+            host=args.godot_frame_host,
+            port=args.godot_frame_port,
+            predictor=lambda _frame: mock_det.next_detections(),
+        )
+    elif source_is_godot:
+        detector = GodotYoloDetector(
+            host=args.godot_frame_host,
+            port=args.godot_frame_port,
+            weights=args.weights,
+            conf=args.conf,
+        )
+    elif args.mock_detections:
         detector = MockDetector()
     else:
         detector = YoloDetector(

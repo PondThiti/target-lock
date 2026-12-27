@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterator, Mapping, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
+from .godot_source import (
+    DEFAULT_GODOT_FRAME_HOST,
+    DEFAULT_GODOT_FRAME_PORT,
+    GodotFrameReceiver,
+)
 from .protocol import VALID_CLASSES
+
+WAIT_FOR_FRAME: Any = object()
 
 COCO_CLASS_MAP: dict[int, str] = {
     39: "bottle",
@@ -172,15 +179,8 @@ class YoloDetector:
                 raise RuntimeError(f"Failed to open video source: {self.source!r}")
             self._cap = cap
 
-    def next_detections(self) -> list[dict[str, Any]] | None:
-        self._ensure_open()
-        assert self._cap is not None
+    def _predict_frame(self, frame: Any) -> list[dict[str, Any]]:
         assert self._model is not None
-
-        ok, frame = self._cap.read()
-        if not ok or frame is None:
-            return None
-
         img_h, img_w = frame.shape[:2]
         results = self._model.predict(
             source=frame,
@@ -218,6 +218,16 @@ class YoloDetector:
             )
         return detections
 
+    def next_detections(self) -> list[dict[str, Any]] | None:
+        self._ensure_open()
+        assert self._cap is not None
+
+        ok, frame = self._cap.read()
+        if not ok or frame is None:
+            return None
+
+        return self._predict_frame(frame)
+
     def close(self) -> None:
         if self._cap is not None:
             try:
@@ -235,6 +245,74 @@ class YoloDetector:
         return detections
 
     def __enter__(self) -> YoloDetector:
+        return self
+
+    def __exit__(self, *_exc: Any) -> None:
+        self.close()
+
+
+class GodotYoloDetector:
+    """Live detector consuming clean JPEG frames streamed from Godot 4 over TCP."""
+
+    def __init__(
+        self,
+        host: str = DEFAULT_GODOT_FRAME_HOST,
+        port: int = DEFAULT_GODOT_FRAME_PORT,
+        weights: str = "yolo26n.pt",
+        conf: float = 0.25,
+        imgsz: int = 640,
+        frame_timeout: float = 0.05,
+        predictor: Callable[[Any], list[dict[str, Any]]] | None = None,
+    ) -> None:
+        self.host: str = host
+        self.weights: str = weights
+        self.conf: float = float(conf)
+        self.imgsz: int = int(imgsz)
+        self.frame_timeout: float = float(frame_timeout)
+        self._predictor = predictor
+        self._receiver = GodotFrameReceiver(host=host, port=port)
+        self._yolo_helper: YoloDetector | None = None
+
+    @property
+    def port(self) -> int:
+        return self._receiver.port
+
+    @property
+    def frames_received(self) -> int:
+        return self._receiver.frames_received
+
+    def start(self) -> None:
+        self._receiver.start()
+
+    def _ensure_open(self) -> None:
+        self._receiver.start()
+        if self._predictor is None and self._yolo_helper is None:
+            from ultralytics import YOLO  # type: ignore[import-untyped]
+
+            helper = YoloDetector(
+                source=0,
+                weights=self.weights,
+                conf=self.conf,
+                imgsz=self.imgsz,
+            )
+            helper._model = YOLO(self.weights)
+            self._yolo_helper = helper
+
+    def next_detections(self) -> Any:
+        self._ensure_open()
+        frame = self._receiver.read_latest_frame(timeout=self.frame_timeout)
+        if frame is None:
+            return WAIT_FOR_FRAME
+        if self._predictor is not None:
+            return self._predictor(frame)
+        assert self._yolo_helper is not None
+        return self._yolo_helper._predict_frame(frame)
+
+    def close(self) -> None:
+        self._receiver.close()
+
+    def __enter__(self) -> GodotYoloDetector:
+        self.start()
         return self
 
     def __exit__(self, *_exc: Any) -> None:
