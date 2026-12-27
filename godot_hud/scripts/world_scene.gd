@@ -311,43 +311,43 @@ func _build_environment_room(env_name: String, rng: RandomNumberGenerator) -> vo
 			floor_color = Color(0.18, 0.14, 0.12)
 			table_rough = rng.randf_range(0.38, 0.65)
 		"envC":
-			# Cool dim tech / cyber workspace environment.
+			# Cool dim tech / cyber workspace environment (balanced for gl_compatibility).
 			table_color = Color(
-				rng.randf_range(0.12, 0.22),
-				rng.randf_range(0.14, 0.24),
-				rng.randf_range(0.18, 0.28)
+				rng.randf_range(0.18, 0.28),
+				rng.randf_range(0.21, 0.31),
+				rng.randf_range(0.26, 0.36)
 			)
 			wall_color = Color(
-				rng.randf_range(0.10, 0.18),
-				rng.randf_range(0.14, 0.22),
-				rng.randf_range(0.22, 0.34)
+				rng.randf_range(0.16, 0.25),
+				rng.randf_range(0.20, 0.30),
+				rng.randf_range(0.28, 0.40)
 			)
 			accent_color = Color(
-				rng.randf_range(0.12, 0.25),
-				rng.randf_range(0.48, 0.72),
-				rng.randf_range(0.68, 0.90)
+				rng.randf_range(0.14, 0.28),
+				rng.randf_range(0.50, 0.72),
+				rng.randf_range(0.68, 0.88)
 			)
-			floor_color = Color(0.08, 0.10, 0.14)
-			table_rough = rng.randf_range(0.28, 0.52)
+			floor_color = Color(0.10, 0.13, 0.18)
+			table_rough = rng.randf_range(0.32, 0.56)
 		_:
-			# envA: Bright natural daylight study/office desk.
+			# envA: Bright natural daylight study/office desk (LDR-safe for gl_compatibility).
 			table_color = Color(
-				rng.randf_range(0.62, 0.78),
-				rng.randf_range(0.52, 0.66),
-				rng.randf_range(0.40, 0.54)
+				rng.randf_range(0.46, 0.58),
+				rng.randf_range(0.38, 0.49),
+				rng.randf_range(0.30, 0.40)
 			)
 			wall_color = Color(
-				rng.randf_range(0.76, 0.88),
-				rng.randf_range(0.78, 0.88),
-				rng.randf_range(0.76, 0.86)
+				rng.randf_range(0.54, 0.66),
+				rng.randf_range(0.56, 0.68),
+				rng.randf_range(0.55, 0.66)
 			)
 			accent_color = Color(
-				rng.randf_range(0.22, 0.42),
-				rng.randf_range(0.48, 0.66),
-				rng.randf_range(0.56, 0.74)
+				rng.randf_range(0.20, 0.38),
+				rng.randf_range(0.44, 0.60),
+				rng.randf_range(0.52, 0.68)
 			)
-			floor_color = Color(0.42, 0.38, 0.34)
-			table_rough = rng.randf_range(0.45, 0.72)
+			floor_color = Color(0.34, 0.31, 0.28)
+			table_rough = rng.randf_range(0.52, 0.78)
 
 	# Desk / table slab with top face at y = 0.0.
 	var table := MeshInstance3D.new()
@@ -550,26 +550,26 @@ func _configure_session_lighting(env_name: String, rng: RandomNumberGenerator) -
 	var env: Environment = world_env.environment
 	match env_name:
 		"envB":
-			key_light.light_color = Color(1.0, 0.84, 0.64)
-			key_light.light_energy = rng.randf_range(1.15, 1.55)
-			fill_light.light_color = Color(1.0, 0.76, 0.54)
-			fill_light.light_energy = rng.randf_range(0.75, 1.25)
-			env.ambient_light_color = Color(0.55, 0.42, 0.32)
-			env.ambient_light_energy = rng.randf_range(0.32, 0.50)
+			key_light.light_color = Color(1.0, 0.86, 0.68)
+			key_light.light_energy = rng.randf_range(0.95, 1.25)
+			fill_light.light_color = Color(1.0, 0.78, 0.58)
+			fill_light.light_energy = rng.randf_range(0.45, 0.75)
+			env.ambient_light_color = Color(0.55, 0.44, 0.34)
+			env.ambient_light_energy = rng.randf_range(0.32, 0.46)
 		"envC":
-			key_light.light_color = Color(0.74, 0.86, 1.0)
-			key_light.light_energy = rng.randf_range(0.75, 1.15)
-			fill_light.light_color = Color(0.28, 0.72, 1.0)
-			fill_light.light_energy = rng.randf_range(0.85, 1.45)
-			env.ambient_light_color = Color(0.22, 0.28, 0.42)
-			env.ambient_light_energy = rng.randf_range(0.24, 0.40)
+			key_light.light_color = Color(0.76, 0.88, 1.0)
+			key_light.light_energy = rng.randf_range(0.85, 1.15)
+			fill_light.light_color = Color(0.36, 0.76, 1.0)
+			fill_light.light_energy = rng.randf_range(0.60, 0.95)
+			env.ambient_light_color = Color(0.30, 0.38, 0.54)
+			env.ambient_light_energy = rng.randf_range(0.38, 0.52)
 		_:
 			key_light.light_color = Color(1.0, 0.98, 0.94)
-			key_light.light_energy = rng.randf_range(1.45, 1.95)
+			key_light.light_energy = rng.randf_range(0.80, 1.05)
 			fill_light.light_color = Color(0.88, 0.94, 1.0)
-			fill_light.light_energy = rng.randf_range(0.65, 1.05)
-			env.ambient_light_color = Color(0.68, 0.72, 0.78)
-			env.ambient_light_energy = rng.randf_range(0.45, 0.65)
+			fill_light.light_energy = rng.randf_range(0.30, 0.50)
+			env.ambient_light_color = Color(0.64, 0.68, 0.74)
+			env.ambient_light_energy = rng.randf_range(0.28, 0.40)
 
 	key_light.rotation_degrees = Vector3(
 		rng.randf_range(-68.0, -32.0),
@@ -585,12 +585,12 @@ func _configure_session_lighting(env_name: String, rng: RandomNumberGenerator) -
 
 
 func _jitter_lighting_for_frame(env_name: String, rng: RandomNumberGenerator) -> void:
-	var base_energy: float = 1.65
+	var base_energy: float = 0.92
 	if env_name == "envB":
-		base_energy = 1.35
+		base_energy = 1.10
 	elif env_name == "envC":
-		base_energy = 0.95
-	key_light.light_energy = base_energy * rng.randf_range(0.82, 1.18)
+		base_energy = 1.00
+	key_light.light_energy = base_energy * rng.randf_range(0.84, 1.14)
 
 
 func _spawn_targets_for_frame(
