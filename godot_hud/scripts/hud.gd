@@ -23,6 +23,9 @@ const COLOR_TEXT_MUTED := Color(0.55, 0.74, 0.84, 0.85)
 @export var listen_port: int = 5005
 @export var target_host: String = "127.0.0.1"
 @export var target_port: int = 5006
+@export var transparent_backdrop: bool = false
+
+var status_banner: String = ""
 
 var _logic: HudLogicScript = HudLogicScript.new()
 var _rx_udp: PacketPeerUDP = PacketPeerUDP.new()
@@ -133,16 +136,20 @@ func _draw() -> void:
 
 
 func _draw_backdrop_and_grid(vp: Vector2) -> void:
-	draw_rect(Rect2(Vector2.ZERO, vp), COLOR_BG, true)
+	var grid_color: Color = COLOR_GRID
+	if not transparent_backdrop:
+		draw_rect(Rect2(Vector2.ZERO, vp), COLOR_BG, true)
+	else:
+		grid_color = Color(0.10, 0.45, 0.58, 0.08)
 
 	var grid_step: float = 64.0
 	var x: float = grid_step
 	while x < vp.x:
-		draw_line(Vector2(x, 0.0), Vector2(x, vp.y), COLOR_GRID, 1.0)
+		draw_line(Vector2(x, 0.0), Vector2(x, vp.y), grid_color, 1.0)
 		x += grid_step
 	var y: float = grid_step
 	while y < vp.y:
-		draw_line(Vector2(0.0, y), Vector2(vp.x, y), COLOR_GRID, 1.0)
+		draw_line(Vector2(0.0, y), Vector2(vp.x, y), grid_color, 1.0)
 		y += grid_step
 
 	# Subtle outer tactical frame.
@@ -378,6 +385,22 @@ func _draw_status_panels(vp: Vector2, font: Font) -> void:
 		12,
 		COLOR_TEXT_MUTED
 	)
+
+	# Optional capture / live stream status banner (drawn on HUD overlay only, never in CleanViewport).
+	if not status_banner.is_empty():
+		var bw: float = font.get_string_size(status_banner, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var banner_rect := Rect2((vp.x - bw) * 0.5 - 10.0, vp.y - 62.0, bw + 20.0, 22.0)
+		draw_rect(banner_rect, COLOR_PANEL_BG, true)
+		draw_rect(banner_rect, COLOR_PANEL_BORDER, false, 1.0)
+		draw_string(
+			font,
+			Vector2((vp.x - bw) * 0.5, vp.y - 47.0),
+			status_banner,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			12,
+			COLOR_CYAN
+		)
 
 	# Bottom hint bar.
 	var hint: String = "[SPACE / LEFT CLICK] FIRE   |   LOCK: CONF >= 60% FOR 1.00s   |   UDP IN :%d / OUT :%d" % [

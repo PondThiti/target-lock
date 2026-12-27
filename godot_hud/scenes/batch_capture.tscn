@@ -1,0 +1,61 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/batch_capture.gd" id="1_batch"]
+[ext_resource type="PackedScene" path="res://scenes/world_scene.tscn" id="2_world"]
+
+[node name="BatchCapture" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_batch")
+
+[node name="CleanViewport" type="SubViewport" parent="."]
+handle_input_locally = false
+size = Vector2i(640, 360)
+render_target_update_mode = 4
+
+[node name="WorldScene" parent="CleanViewport" instance=ExtResource("2_world")]
+
+[node name="PreviewRect" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OverlayPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -84.0
+offset_right = -20.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="OverlayPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="OverlayPanel/Margin"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="OverlayPanel/Margin/VBox"]
+layout_mode = 2
+text = "Preparing batch clean capture..."
+
+[node name="ProgressBar" type="ProgressBar" parent="OverlayPanel/Margin/VBox"]
+layout_mode = 2
+max_value = 300.0

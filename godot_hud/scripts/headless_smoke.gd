@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --headless --path godot_hud --script res://scripts/headless_smoke.gd
 
 const HudLogicScript := preload("res://scripts/hud_logic.gd")
+const CaptureLogicScript := preload("res://scripts/capture_logic.gd")
 
 var _failures: Array[String] = []
 
@@ -15,6 +16,9 @@ func _initialize() -> void:
 	_test_lock_heartbeat_and_hit_scoring()
 	_test_class_change_resets_lock()
 	_test_packet_timeout_clears_state()
+	_test_capture_naming_and_paths()
+	_test_batch_plan_diversity_and_empty_ratio()
+	_test_capture_scenes_load_cleanly()
 
 	if _failures.is_empty():
 		print("PASS")
@@ -211,3 +215,78 @@ func _test_packet_timeout_clears_state() -> void:
 	_check(is_equal_approx(logic.lock_progress, 0.0), "lock_progress must reset on timeout")
 	_check(timeout_ev.size() == 1 and String(timeout_ev[0]["event"]) == "idle" and String(timeout_ev[0]["cls"]) == "",
 		"timeout while locked must emit idle")
+
+
+func _test_capture_naming_and_paths() -> void:
+	var fn1: String = CaptureLogicScript.format_filename("envA", 1, 1)
+	_check(fn1 == "envA_s01_0001.jpg", "format_filename expected envA_s01_0001.jpg got %s" % fn1)
+	_check(CaptureLogicScript.is_valid_capture_filename(fn1), "envA_s01_0001.jpg must be valid")
+	_check(CaptureLogicScript.is_valid_capture_filename("envB_s02_0042.jpg"), "envB_s02_0042.jpg must be valid")
+	_check(not CaptureLogicScript.is_valid_capture_filename("envA s01_0001.jpg"), "spaces must be rejected")
+	_check(not CaptureLogicScript.is_valid_capture_filename("envA_s01_0001.png"), "non-jpg must be rejected")
+	_check(CaptureLogicScript.extract_session_key("envC_s04_0015.jpg") == "envC_s04", "session key must be envC_s04")
+
+	var raw_a: String = CaptureLogicScript.resolve_dataset_raw_dir("C:/repo/Project/godot_hud/")
+	var raw_b: String = CaptureLogicScript.resolve_dataset_raw_dir("C:/repo/Project/godot_hud")
+	_check(raw_a == "C:/repo/Project/dataset/raw", "resolve_dataset_raw_dir(trailing slash) got %s" % raw_a)
+	_check(raw_b == "C:/repo/Project/dataset/raw", "resolve_dataset_raw_dir(no trailing slash) got %s" % raw_b)
+
+
+func _test_batch_plan_diversity_and_empty_ratio() -> void:
+	var plan_a: Array[Dictionary] = CaptureLogicScript.build_batch_plan(300, 42, 4, 0.08)
+	var plan_b: Array[Dictionary] = CaptureLogicScript.build_batch_plan(300, 42, 4, 0.08)
+	_check(plan_a.size() == 300, "batch plan expected 300 frames got %d" % plan_a.size())
+	_check(plan_a[0]["filename"] == plan_b[0]["filename"] and plan_a[299]["frame_seed"] == plan_b[299]["frame_seed"],
+		"batch plan must be deterministic for same seed")
+
+	var sessions: Dictionary = {}
+	var envs: Dictionary = {}
+	var class_counts: Dictionary = {"bottle": 0, "cup": 0, "cell phone": 0}
+	var empty_count: int = 0
+	var multi_count: int = 0
+
+	for spec in plan_a:
+		var fname: String = String(spec["filename"])
+		_check(CaptureLogicScript.is_valid_capture_filename(fname), "invalid planned filename: %s" % fname)
+		envs[String(spec["env_name"])] = true
+		sessions[CaptureLogicScript.extract_session_key(fname)] = true
+		if bool(spec["is_empty"]):
+			empty_count += 1
+			_check((spec["classes"] as Array).is_empty(), "empty spec must have zero classes")
+		else:
+			var cls_list: Array = spec["classes"]
+			if cls_list.size() >= 2:
+				multi_count += 1
+			for c in cls_list:
+				var cname: String = String(c)
+				if class_counts.has(cname):
+					class_counts[cname] = int(class_counts[cname]) + 1
+
+	_check(envs.size() == 3, "expected 3 environments (envA/envB/envC), got %d" % envs.size())
+	_check(sessions.size() == 12, "expected 12 sessions, got %d" % sessions.size())
+	_check(empty_count >= 15 and empty_count <= 30, "empty hard-negative count must be 5-10%% (15..30), got %d" % empty_count)
+	_check(multi_count >= 60, "expected multi-target frames >= 60, got %d" % multi_count)
+	for cname in ["bottle", "cup", "cell phone"]:
+		_check(int(class_counts[cname]) >= 80, "expected >= 80 instances for %s, got %d" % [cname, int(class_counts[cname])])
+
+
+func _test_capture_scenes_load_cleanly() -> void:
+	for scene_path in [
+		"res://scenes/world_scene.tscn",
+		"res://scenes/main.tscn",
+		"res://scenes/batch_capture.tscn",
+	]:
+		var packed: Resource = ResourceLoader.load(scene_path)
+		_check(packed is PackedScene, "failed to load PackedScene: %s" % scene_path)
+		if packed is PackedScene:
+			var inst: Node = (packed as PackedScene).instantiate()
+			_check(inst != null, "failed to instantiate: %s" % scene_path)
+			if inst != null:
+				if scene_path == "res://scenes/main.tscn":
+					var clean_vp: Node = inst.get_node_or_null("CleanViewportContainer/CleanViewport")
+					var hud_node: Node = inst.get_node_or_null("MainHUD")
+					_check(clean_vp is SubViewport, "main.tscn must contain CleanViewport SubViewport")
+					_check(hud_node != null, "main.tscn must contain MainHUD")
+					if clean_vp != null and hud_node != null:
+						_check(not clean_vp.is_ancestor_of(hud_node), "MainHUD must NEVER be inside CleanViewport")
+				inst.free()
