@@ -3,13 +3,13 @@
 ## 1. Pre-Flight Checklist (5 min before slot)
 1. **Hardware (M2)**:
    - Confirm **bare ESP32 DevKit V1** (onboard Built-in LED `GPIO2`, zero external wiring) is flashed with `esp32_firmware/esp32_firmware.ino`.
-   - Connect ESP32 USB to laptop; note the COM port in Device Manager (e.g., `COM3`) and close Arduino Serial Monitor so Python can open the port.
+   - Connect ESP32 USB to laptop; note the COM port in Device Manager (`COM6` on this dev machine; verify in Device Manager) and close Arduino Serial Monitor so Python can open the port.
 2. **Camera & Props (M1)**:
    - Place physical `bottle`, `cup`, and `cell phone` props on a well-lit table.
    - Confirm fallback video file `demo_fallback.mp4` exists in the project root (recorded before demo day).
 3. **Software (M2 + M3)**:
    - Verify no stale process is holding UDP `127.0.0.1:5005` or `127.0.0.1:5006`.
-   - Verify fine-tuned weights path (`training/runs/yolo26n_custom/weights/best.pt`) or fallback `yolo26n.pt` is present.
+   - Verify fine-tuned weights path (`training/runs/yolo26n_custom/weights/best.pt`, verified `mAP50=0.92601` on held-out `test`) or fallback `yolo26n.pt` is present.
 
 ## 2. Exact Run Order
 Always start receivers before senders so zero startup packets are lost:
@@ -25,7 +25,7 @@ Confirm HUD displays `NO SIGNAL` (expected before bridge starts).
 
 ### Step 3 — Launch Python YOLO26 Bridge (reads Godot CleanViewport TCP `:5007` or webcam, sends UDP `:5005`, listens `:5006`, relays Serial `115200`)
 ```powershell
-python -m bridge.main --source godot --weights training/runs/yolo26n_custom/weights/best.pt --serial-port COM3 --baud 115200
+python -m bridge.main --source godot --weights training/runs/yolo26n_custom/weights/best.pt --serial-port COM6 --baud 115200
 ```
 Confirm HUD switches to `LINK ACTIVE` and draws cyan corner brackets over detected objects.
 
@@ -43,7 +43,7 @@ Switch to the lowest fallback level needed — never debug live on stage:
 
 ### Fallback A — Webcam / Lighting Fails -> Use Pre-Recorded Video
 ```powershell
-python -m bridge.main --source demo_fallback.mp4 --weights training/runs/yolo26n_custom/weights/best.pt --serial-port COM3
+python -m bridge.main --source demo_fallback.mp4 --weights training/runs/yolo26n_custom/weights/best.pt --serial-port COM6
 ```
 
 ### Fallback B — ESP32 COM Port / Power Fails -> Use Mock Serial

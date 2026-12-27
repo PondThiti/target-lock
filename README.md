@@ -1,6 +1,6 @@
 # target-lock — YOLO26 -> Godot 4 Sci-Fi HUD -> Bare ESP32
 
-End-to-end computer vision target-lock pipeline for our Deep Learning course project (`https://github.com/<YOUR_GITHUB_USERNAME>/target-lock.git`):
+End-to-end computer vision target-lock pipeline for our Deep Learning course project (`https://github.com/PondThiti/target-lock`):
 
 ```
 Godot 4 CleanViewport (TCP 5007) / Camera / Video
@@ -21,6 +21,16 @@ Godot 4 CleanViewport (TCP 5007) / Camera / Video
   - Onboard Built-in LED: `GPIO2` (`#define LED_PIN 2`)
   - Serial `115200` baud Contract v1: `IDLE\n` (LED OFF), `LOCK\n` (LED SOLID ON), `HIT\n` (1x clean blink `150 ms` ON / `150 ms` OFF -> `IDLE`), `2000 ms` safety watchdog (`IDLE_TIMEOUT` -> LED OFF)
 
+## Verified Model Results (Held-Out `test` Split: 50 Images, 74 Boxes, 0 Leakage)
+| Metric (`NVIDIA GeForce RTX 4050 Laptop GPU`) | Pretrained `yolo26n.pt` Baseline | Fine-Tuned `yolo26n.pt` (`best.pt`) | Delta |
+| --- | --- | --- | --- |
+| `mAP50` | `0.66344` | `0.92601` | `+0.26257` |
+| `mAP50-95` | `0.38383` | `0.61819` | `+0.23436` |
+| AP50 (`bottle` / `cup` / `cell phone`) | `0.87375` / `0.76816` / `0.34841` | `0.96040` / `0.97654` / `0.84109` | `+0.087` / `+0.208` / `+0.493` |
+| Inference Speed (`imgsz=640`, single-frame) | `75.225 FPS` (`13.293 ms`) | `33.035 FPS` (`30.271 ms`) | `> 30 FPS` real-time |
+
+See [docs/BASELINE.md](docs/BASELINE.md) and [docs/ERROR_ANALYSIS.md](docs/ERROR_ANALYSIS.md) for full metrics and error breakdown (`35/50` error-free, `15/50` error frames analyzed).
+
 ## Team Roles & Folder Ownership
 | Member | Scope | Owned Folders / Deliverables |
 | --- | --- | --- |
@@ -29,18 +39,18 @@ Godot 4 CleanViewport (TCP 5007) / Camera / Video
 | **M3** | Godot HUD & Poster | `godot_hud/`, `docs/POSTER.md`, `docs/DEMO.md` |
 
 ## Repository Layout
-- `dataset/` — Label Studio YOLO export instructions (`dataset/raw/` is git-ignored)
-- `training/` — dataset verifier/Label Studio importer, session-aware split + dHash leakage check, baseline/fine-tuned evaluation, YOLO26 training (`yolo26n.pt`), and top-30 error contact sheet
+- `dataset/` — Label Studio YOLO/JSON export instructions (`dataset/raw/` and `dataset/splits/` are git-ignored)
+- `training/` — dataset verifier, Label Studio YOLO `.zip` & JSON (`--import-ls-json`) importer, session-aware split + dHash leakage check, baseline/fine-tuned evaluation, YOLO26 training (`yolo26n.pt`), and top-30 error contact sheet
 - `bridge/` — Godot TCP / webcam / mock detector -> UDP sender + UDP event receiver -> Serial/mock ESP32 relay
 - `godot_hud/` — Godot 4 clean-viewport 3D capture (`envA`/`envB`/`envC`) + sci-fi HUD owning all lock/hit/score/combo game logic
 - `esp32_firmware/` — non-blocking `millis()` bare ESP32 onboard-LED Arduino sketch + verification guide
-- `tests/` — schema, UDP roundtrip, mock/timeout/unplug serial & firmware contract, Godot capture/stream, split leakage (dHash), and model load tests
-- `docs/` — plan, state, frozen baseline protocol, capture guide, human TODO, poster, demo runbook, Q&A, AI logs
+- `tests/` — schema, UDP roundtrip, mock/timeout/unplug serial & firmware contract, Godot capture/stream & Label Studio JSON import, split leakage (dHash), and model load tests
+- `docs/` — plan, state, baseline results, error analysis, capture guide, human TODO, poster, demo runbook, Q&A, AI logs
 
 ## Quick Verification (No Hardware / No Dataset Required)
 ```powershell
-python -m unittest discover -s tests -v
+pytest tests/ -v
 python -m bridge.main --mock-detections --mock-serial --max-frames 30
 ```
 
-See `docs/HUMAN_TODO.md` for full environment setup, Godot clean capture, Label Studio, training, bare ESP32 flashing, and `target-lock` GitHub push steps.
+See `docs/HUMAN_TODO.md` for remaining live hardware/demo verification steps (ESP32 `COM6` Serial/LED visual check and live Godot GUI demo run).
