@@ -44,13 +44,16 @@ See [docs/BASELINE.md](docs/BASELINE.md) and [docs/ERROR_ANALYSIS.md](docs/ERROR
 - `bridge/` — Godot TCP / webcam / mock detector -> UDP sender + UDP event receiver -> Serial/mock ESP32 relay
 - `godot_hud/` — Godot 4 clean-viewport 3D capture (`envA`/`envB`/`envC`) + sci-fi HUD owning all lock/hit/score/combo game logic
 - `esp32_firmware/` — non-blocking `millis()` bare ESP32 onboard-LED Arduino sketch + verification guide
+- `launcher/` & `scripts/` — Windows x64 1-click demo launcher (`launcher/TargetLockLauncher.cs`) and `.NET csc.exe` build + Desktop shortcut script (`scripts/build_launcher.ps1`; compiled `TargetLockDemo.exe` is git-ignored)
 - `tests/` — schema, UDP roundtrip, mock/timeout/unplug serial & firmware contract, Godot capture/stream & Label Studio JSON import, split leakage (dHash), and model load tests
 - `docs/` — plan, state, baseline results, error analysis, capture guide, human TODO, poster, demo runbook, Q&A, AI logs
 
-## Quick Verification (No Hardware / No Dataset Required)
+## Quick Verification & One-Click Demo Launcher
 ```powershell
 pytest tests/ -v
 python -m bridge.main --mock-detections --mock-serial --max-frames 30
+.\scripts\build_launcher.ps1 -CreateDesktopShortcut
+.\TargetLockDemo.exe --no-serial --self-test
 ```
 
 See `docs/HUMAN_TODO.md` for remaining live hardware/demo verification steps (ESP32 `COM6` Serial/LED visual check and live Godot GUI demo run).

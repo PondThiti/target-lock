@@ -12,6 +12,20 @@
    - Verify fine-tuned weights path (`training/runs/yolo26n_custom/weights/best.pt`, verified `mAP50=0.92601` on held-out `test`) or fallback `yolo26n.pt` is present.
 
 ## 2. Exact Run Order
+
+### Option A — One-Click Windows Demo Launcher (Recommended on Demo Laptop)
+Rebuild the standalone x64 launcher and Desktop shortcut (`Target-Lock Demo.lnk`) anytime from repo root:
+```powershell
+.\scripts\build_launcher.ps1 -CreateDesktopShortcut
+```
+- **Interactive Live Launch**: Double-click `TargetLockDemo.exe` (or Desktop shortcut `Target-Lock Demo.lnk`). It auto-discovers `torch_env`, CUDA RTX 4050, `best.pt`, `Godot_v4.7.2-stable_win64.exe`, and the ESP32 COM port (prompting if locked by Arduino Serial Monitor or falling back cleanly to `--mock-serial`), starts `bridge.main` before launching and focusing the Godot 4 HUD, and tears down the entire process tree cleanly when you close Godot or click **Stop All**.
+- **Automated Self-Test (No ESP32 Required)**:
+```powershell
+.\TargetLockDemo.exe --no-serial --self-test
+```
+Verifies `best.pt` load, TCP `:5007` + UDP `:5005/:5006`, live Godot 4 connection, clean teardown, and writes `launcher_selftest.log` (exits `0` in ~8–15 s).
+
+### Option B — Manual CLI Run Order
 Always start receivers before senders so zero startup packets are lost:
 
 ### Step 1 — Power Bare ESP32 (Hardware Ready)

@@ -1,18 +1,20 @@
 # Project State (`target-lock`)
 
-## Done (Phase A + Block 6 / Phase B Complete)
-- **Dataset & Anti-Leakage Split**: Added `--import-ls-json` in `training/prepare_dataset.py`; imported `300/300` Label Studio annotations (`437` boxes: `142` bottle, `138` cup, `157` cell phone; `24` empty BG); split `seed=42` -> `train=200` (`8` sess), `val=50` (`2` sess), `test=50` (`2` sess: `envB_s01`, `envC_s03`); leakage check **PASS** (`0` overlaps, `0` dHash `<= 6` near-duplicates).
-- **Frozen Baseline vs Fine-Tuned `yolo26n.pt` (RTX 4050 6GB, `test` split `50` imgs / `74` GT boxes)**:
-  - Baseline (`results/eval_baseline.json`): `mAP50 = 0.66344`, `mAP50-95 = 0.38383`, AP50 `bottle=0.874 / cup=0.768 / cell phone=0.348`, `75.225 FPS`.
-  - Fine-Tuned `best.pt` (`70/100` ep early stop, best ep `50`, `533.08 s`, Val `mAP50=0.97472`, `results/eval_finetuned.json`): **`mAP50 = 0.92601`** (`+0.26257`), **`mAP50-95 = 0.61819`** (`+0.23436`), AP50 `bottle=0.960 / cup=0.977 / cell phone=0.841`, `33.035 FPS`.
-- **Error Analysis (`results/error_contact_sheet.png`, `docs/ERROR_ANALYSIS.md`)**: `35/50` error-free; `15/50` errors (`FP=8` desk distractors, `FN=5` tiny/dim targets, `class_confusion=1`, `localization=1`; `0/4` empty BG crossed HUD `0.6` threshold).
-- **Docs & Repo**: Populated `docs/{BASELINE,ERROR_ANALYSIS,POSTER,DEMO,HUMAN_TODO,QA/M1-M3}.md`, `README.md`, `docs/AI_LOG.md`; public repo `https://github.com/PondThiti/target-lock` synced on `main`; `pytest tests/ -v` **32/32 PASS**; 0 secrets.
-- **Hardware Flash**: Bare ESP32 firmware flashed to `COM6` (`Hash of data verified`), board currently unplugged (`COM_PORTS: []`).
+## Done (Phase A + Phase B + One-Click Launcher Verified)
+- **Dataset & Split**: `300/300` Label Studio annotations imported (`437` boxes, `24` empty BG); split `seed=42` -> `train=200 / val=50 / test=50`; leakage check **PASS** (`0` overlaps, `0` dHash `<= 6` near-dups).
+- **YOLO26 Model (`test` split `50` imgs / `74` GT boxes, RTX 4050)**:
+  - Baseline (`eval_baseline.json`): `mAP50=0.66344`, `mAP50-95=0.38383`, `75.225 FPS`.
+  - Fine-Tuned `best.pt` (`eval_finetuned.json`): **`mAP50=0.92601`** (`+0.26257`), **`mAP50-95=0.61819`** (`+0.23436`), AP50 `bottle=0.960 / cup=0.977 / cell phone=0.841`, `33.035 FPS`; Error Analysis (`15/50` errors) in `docs/ERROR_ANALYSIS.md`.
+- **Windows x64 Launcher & HUD Fix (`36aef81`)**:
+  - Fixed `hud.gd:406` (`60%` -> `60%%`) eliminating per-frame Godot stderr spam.
+  - Fixed `AppCrash_TargetLockDemo.exe` (`RichTextBox`/`EDITSTREAM64` crash): switched to Win32 `TextBox` + `100 ms` timer, managed `ProcessTreeManager` (`taskkill /T /F`), async stdout/stderr, global `launcher_crash.log` guard, GUI `Godot_v4.7.2-stable_win64.exe`, `/platform:x64` build + Desktop shortcut (`Target-Lock Demo.lnk`).
+  - Verified: `TargetLockDemo.exe --no-serial --self-test` **PASS** (`8.33 s`, exit `0`, `0` Godot errors, `0` crashes, `0` leftovers), `headless_smoke.gd` **PASS** (`0.40 s`), `pytest tests/ -v` **32/32 PASS** (`5.64 s`).
+- **GitHub & Hardware Flash**: Public repo `https://github.com/PondThiti/target-lock` synced on `main`; bare ESP32 flashed on `COM6` (`Hash of data verified`).
 
 ## Next (Human Demo Prep — see `docs/HUMAN_TODO.md`)
-1. Plug bare ESP32 into USB (`COM6`), close Arduino Serial Monitor, run `pyserial` check and visually confirm onboard `GPIO2` LED (`LOCK`/`HIT` 1-blink/`IDLE`/`IDLE_TIMEOUT`).
-2. Run live full-stack Godot 4 GUI (`godot_hud`) + `bridge.main --source godot --weights training/runs/yolo26n_custom/weights/best.pt --serial-port COM6` and record `demo_fallback.mp4`.
+1. Plug bare ESP32 into USB (`COM6`), close Arduino Serial Monitor, verify `pyserial` ACK & physical onboard `GPIO2` LED (`LOCK`/`HIT` 1-blink/`IDLE`/`IDLE_TIMEOUT`).
+2. Double-click `Target-Lock Demo.lnk` (or `TargetLockDemo.exe`) with ESP32 connected for live stage rehearsal and record `demo_fallback.mp4`.
 
-## Blockers (Human-Only Hardware / GUI)
-- Live ESP32 `COM6` Serial ACK & physical onboard `GPIO2` LED check (`NOT VERIFIED` — USB unplugged).
-- Live Godot 4 GUI + `best.pt` + ESP32 physical rehearsal & fallback video (`NOT VERIFIED`).
+## Blockers (Human-Only Hardware)
+- Live physical ESP32 `COM6` Serial ACK & onboard `GPIO2` LED visual verification (`NOT VERIFIED` — board unplugged).
+- Final live rehearsal recording `demo_fallback.mp4` (`NOT VERIFIED`).
