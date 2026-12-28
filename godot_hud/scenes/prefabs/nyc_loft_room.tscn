@@ -1,0 +1,224 @@
+[gd_scene load_steps=26 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/wood_floor.png" id="1_wood"]
+[ext_resource type="Texture2D" path="res://assets/textures/nyc_brick.png" id="2_brick"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/room_table.tscn" id="3_table"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/room_desk.tscn" id="4_desk"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/room_sofa.tscn" id="5_sofa"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/room_shelf.tscn" id="6_shelf"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/bottle.tscn" id="7_bottle"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/cup.tscn" id="8_cup"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/cell_phone.tscn" id="9_phone"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_texture = ExtResource("1_wood")
+roughness = 0.52
+uv1_scale = Vector3(4, 4, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_brick"]
+albedo_texture = ExtResource("2_brick")
+roughness = 0.86
+uv1_scale = Vector3(4, 2, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_plaster"]
+albedo_color = Color(0.84, 0.82, 0.78, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_trim"]
+albedo_color = Color(0.16, 0.17, 0.20, 1)
+metallic = 0.55
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Mat_glass"]
+transparency = 1
+albedo_color = Color(0.76, 0.88, 0.96, 0.24)
+metallic = 0.15
+roughness = 0.08
+
+[sub_resource type="BoxMesh" id="Mesh_floor"]
+size = Vector3(10.0, 0.16, 8.0)
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(10.0, 0.16, 8.0)
+
+[sub_resource type="BoxMesh" id="Mesh_ceiling"]
+size = Vector3(10.4, 0.3, 8.4)
+
+[sub_resource type="BoxMesh" id="Mesh_back_wall"]
+size = Vector3(10.0, 3.8, 0.24)
+
+[sub_resource type="BoxShape3D" id="Shape_back_wall"]
+size = Vector3(10.0, 3.8, 0.24)
+
+[sub_resource type="BoxMesh" id="Mesh_side_wall"]
+size = Vector3(0.24, 3.8, 7.52)
+
+[sub_resource type="BoxShape3D" id="Shape_side_wall"]
+size = Vector3(0.24, 3.8, 7.52)
+
+[sub_resource type="BoxMesh" id="Mesh_front_knee"]
+size = Vector3(3.65, 0.95, 0.24)
+
+[sub_resource type="BoxMesh" id="Mesh_front_glass"]
+size = Vector3(3.45, 1.9, 0.06)
+
+[sub_resource type="BoxMesh" id="Mesh_front_top"]
+size = Vector3(10.0, 0.95, 0.26)
+
+[sub_resource type="BoxShape3D" id="Shape_front_flank"]
+size = Vector3(3.65, 3.8, 0.26)
+
+[sub_resource type="BoxMesh" id="Mesh_door_mat"]
+size = Vector3(2.8, 0.04, 1.2)
+
+[node name="NYCLoftRoom" type="Node3D" groups=["nyc_loft_room"]]
+
+[node name="Architecture" type="Node3D" parent="."]
+
+[node name="FloorMesh" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.08, 0)
+mesh = SubResource("Mesh_floor")
+surface_material_override/0 = SubResource("Mat_floor")
+
+[node name="CeilingMesh" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.95, 0)
+mesh = SubResource("Mesh_ceiling")
+surface_material_override/0 = SubResource("Mat_plaster")
+
+[node name="BackWall" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, -3.88)
+mesh = SubResource("Mesh_back_wall")
+surface_material_override/0 = SubResource("Mat_brick")
+
+[node name="LeftWall" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.88, 1.9, 0)
+mesh = SubResource("Mesh_side_wall")
+surface_material_override/0 = SubResource("Mat_brick")
+
+[node name="RightWall" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.88, 1.9, 0)
+mesh = SubResource("Mesh_side_wall")
+surface_material_override/0 = SubResource("Mat_plaster")
+
+[node name="FrontLeftKnee" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.175, 0.475, 3.88)
+mesh = SubResource("Mesh_front_knee")
+surface_material_override/0 = SubResource("Mat_brick")
+
+[node name="FrontRightKnee" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.175, 0.475, 3.88)
+mesh = SubResource("Mesh_front_knee")
+surface_material_override/0 = SubResource("Mat_brick")
+
+[node name="FrontLeftWindow" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.175, 1.9, 3.88)
+mesh = SubResource("Mesh_front_glass")
+surface_material_override/0 = SubResource("Mat_glass")
+
+[node name="FrontRightWindow" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.175, 1.9, 3.88)
+mesh = SubResource("Mesh_front_glass")
+surface_material_override/0 = SubResource("Mat_glass")
+
+[node name="FrontHeader" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.325, 3.88)
+mesh = SubResource("Mesh_front_top")
+surface_material_override/0 = SubResource("Mat_trim")
+
+[node name="DoorwayThreshold" type="MeshInstance3D" parent="Architecture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015, 4.45)
+mesh = SubResource("Mesh_door_mat")
+surface_material_override/0 = SubResource("Mat_trim")
+
+[node name="Collisions" type="StaticBody3D" parent="."]
+
+[node name="FloorCol" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.08, 0)
+shape = SubResource("Shape_floor")
+
+[node name="BackWallCol" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, -3.88)
+shape = SubResource("Shape_back_wall")
+
+[node name="LeftWallCol" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.88, 1.9, 0)
+shape = SubResource("Shape_side_wall")
+
+[node name="RightWallCol" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.88, 1.9, 0)
+shape = SubResource("Shape_side_wall")
+
+[node name="FrontLeftCol" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.175, 1.9, 3.88)
+shape = SubResource("Shape_front_flank")
+
+[node name="FrontRightCol" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.175, 1.9, 3.88)
+shape = SubResource("Shape_front_flank")
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="CeilingLightA" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 3.25, -0.4)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.65
+omni_range = 10.5
+
+[node name="CeilingLightB" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 3.25, -1.8)
+light_color = Color(0.95, 0.97, 1, 1)
+light_energy = 1.45
+omni_range = 10.5
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="RoomTable" parent="Furniture" instance=ExtResource("3_table")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0, -0.6)
+
+[node name="RoomDesk" parent="Furniture" instance=ExtResource("4_desk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, -2.9)
+
+[node name="RoomSofa" parent="Furniture" instance=ExtResource("5_sofa")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.9, 0, 1.2)
+
+[node name="RoomShelf" parent="Furniture" instance=ExtResource("6_shelf")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0, -3.5)
+
+[node name="TargetSpawns" type="Node3D" parent="."]
+
+[node name="TableSpawn1" type="Marker3D" parent="TargetSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.05, 0.76, -0.52)
+
+[node name="TableSpawn2" type="Marker3D" parent="TargetSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.58, 0.76, -0.62)
+
+[node name="TableSpawn3" type="Marker3D" parent="TargetSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.12, 0.76, -0.48)
+
+[node name="DeskSpawn1" type="Marker3D" parent="TargetSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.02, 0.75, -2.84)
+
+[node name="DeskSpawn2" type="Marker3D" parent="TargetSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.48, 0.75, -2.9)
+
+[node name="DeskSpawn3" type="Marker3D" parent="TargetSpawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.94, 0.75, -2.82)
+
+[node name="DefaultTargets" type="Node3D" parent="."]
+
+[node name="LoftBottle" parent="DefaultTargets" instance=ExtResource("7_bottle")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, -2.05, 0.76, -0.52)
+
+[node name="LoftCup" parent="DefaultTargets" instance=ExtResource("8_cup")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, -1.58, 0.76, -0.62)
+
+[node name="LoftPhone" parent="DefaultTargets" instance=ExtResource("9_phone")]
+transform = Transform3D(1.18, 0, 0, 0, 1.16044, 0.213886, 0, -0.213886, 1.16044, -1.12, 0.76, -0.48)
+
+[node name="DeskCup" parent="DefaultTargets" instance=ExtResource("8_cup")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 2.02, 0.75, -2.84)
+color_variant = 1
+
+[node name="DeskBottle" parent="DefaultTargets" instance=ExtResource("7_bottle")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 2.94, 0.75, -2.82)
+color_variant = 1

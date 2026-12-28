@@ -1,0 +1,30 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/building_brick_walkup.glb" id="1_glb"]
+[ext_resource type="Texture2D" path="res://assets/textures/nyc_brick.png" id="2_brick"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_brick"]
+albedo_texture = ExtResource("2_brick")
+roughness = 0.88
+uv1_scale = Vector3(4, 6, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_brick_facade"]
+size = Vector3(11.46, 14.8, 11.46)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_walkup"]
+size = Vector3(11.8, 19.0, 12.2)
+
+[node name="BuildingBrickWalkup" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_glb")]
+
+[node name="TexturedBrickCladding" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.9, 0)
+mesh = SubResource("BoxMesh_brick_facade")
+surface_material_override/0 = SubResource("StandardMaterial3D_brick")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.5, 0)
+shape = SubResource("BoxShape3D_walkup")

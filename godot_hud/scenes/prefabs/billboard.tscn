@@ -1,0 +1,29 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/billboard.glb" id="1_glb"]
+[ext_resource type="Script" path="res://scripts/billboard_prop.gd" id="2_script"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_sign"]
+size = Vector2(5.82, 2.92)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_billboard"]
+size = Vector3(6.2, 7.6, 0.55)
+
+[node name="Billboard" type="Node3D"]
+script = ExtResource("2_script")
+
+[node name="Model" parent="." instance=ExtResource("1_glb")]
+
+[node name="SignFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.8, 0.245)
+mesh = SubResource("QuadMesh_sign")
+
+[node name="SignBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 5.8, -0.245)
+mesh = SubResource("QuadMesh_sign")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
+shape = SubResource("BoxShape3D_billboard")

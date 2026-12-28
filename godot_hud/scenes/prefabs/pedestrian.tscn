@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/pedestrian.glb" id="1_glb"]
+[ext_resource type="Script" path="res://scripts/pedestrian.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ped"]
+radius = 0.28
+height = 1.72
+
+[node name="Pedestrian" type="Node3D" groups=["nyc_pedestrians"]]
+script = ExtResource("2_script")
+
+[node name="Model" parent="." instance=ExtResource("1_glb")]
+
+[node name="HandAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.41, 1.08, 0.42)
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, 0)
+shape = SubResource("CapsuleShape3D_ped")
