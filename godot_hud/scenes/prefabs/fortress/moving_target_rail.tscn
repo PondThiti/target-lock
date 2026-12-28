@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/moving_target_rail.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/fortress/target_stand.glb" id="2_stand"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_rail_steel"]
+albedo_color = Color(0.22, 0.25, 0.29, 1)
+metallic = 0.72
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_rail_hazard"]
+albedo_color = Color(0.88, 0.68, 0.12, 1)
+roughness = 0.50
+
+[sub_resource type="BoxMesh" id="BoxMesh_track"]
+size = Vector3(8.6, 0.10, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_endstop"]
+size = Vector3(0.24, 0.28, 0.46)
+
+[node name="MovingTargetRail" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="RailTrack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("BoxMesh_track")
+surface_material_override/0 = SubResource("Mat_rail_steel")
+
+[node name="EndStopLeft" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.35, 0.14, 0)
+mesh = SubResource("BoxMesh_endstop")
+surface_material_override/0 = SubResource("Mat_rail_hazard")
+
+[node name="EndStopRight" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.35, 0.14, 0)
+mesh = SubResource("BoxMesh_endstop")
+surface_material_override/0 = SubResource("Mat_rail_hazard")
+
+[node name="Sled" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.10, 0)
+
+[node name="StandModel" parent="Sled" instance=ExtResource("2_stand")]
+
+[node name="TargetMount" type="Marker3D" parent="Sled"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.02, 0)

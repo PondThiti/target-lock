@@ -11,10 +11,12 @@ extends Control
 const CityGen := preload("res://scripts/city_generator.gd")
 
 const NYC_CITY_SCENE: String = "res://scenes/nyc_city.tscn"
+const FORTRESS_SCENE: String = "res://scenes/fortress.tscn"
 const TEST_LAB_SCENE: String = "res://scenes/test_lab.tscn"
 const SIZE_OPTIONS: Array[int] = [3, 5, 7]
 
 @onready var play_nyc_button: Button = $CenterWrap/MainCard/VBox/PlayNycButton
+@onready var play_fortress_button: Button = $CenterWrap/MainCard/VBox/PlayFortressButton
 @onready var seed_spinbox: SpinBox = $CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow/SeedSpinBox
 @onready var random_seed_button: Button = $CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow/RandomSeedButton
 @onready var size_option_button: OptionButton = $CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SizeRow/SizeOptionButton
@@ -51,6 +53,8 @@ func _populate_size_options() -> void:
 func _connect_signals() -> void:
 	if play_nyc_button != null and not play_nyc_button.pressed.is_connected(_on_play_nyc_pressed):
 		play_nyc_button.pressed.connect(_on_play_nyc_pressed)
+	if play_fortress_button != null and not play_fortress_button.pressed.is_connected(_on_play_fortress_pressed):
+		play_fortress_button.pressed.connect(_on_play_fortress_pressed)
 	if random_seed_button != null and not random_seed_button.pressed.is_connected(_on_random_seed_pressed):
 		random_seed_button.pressed.connect(_on_random_seed_pressed)
 	if generate_city_button != null and not generate_city_button.pressed.is_connected(_on_generate_city_pressed):
@@ -70,9 +74,10 @@ func _update_status_footer() -> void:
 	if status_footer_label == null:
 		return
 	var nyc_ready: String = "READY" if ResourceLoader.exists(NYC_CITY_SCENE) else "NEEDS GENERATE"
+	var fort_ready: String = "READY" if ResourceLoader.exists(FORTRESS_SCENE) else "MISSING"
 	var lab_ready: String = "READY" if ResourceLoader.exists(TEST_LAB_SCENE) else "MISSING"
-	status_footer_label.text = "NYC Map: %s  |  Test Lab: %s  |  Clean Feed: 640x360 TCP :5007  |  UDP :5005 / :5006" % [
-		nyc_ready, lab_ready
+	status_footer_label.text = "NYC: %s  |  Fortress: %s  |  Test Lab: %s  |  Clean Feed: 640x360 TCP :5007  |  UDP :5005/:5006" % [
+		nyc_ready, fort_ready, lab_ready
 	]
 
 
@@ -88,6 +93,8 @@ func _handle_cli_auto_launch() -> void:
 		elif flag == "--scene" and not next_val.is_empty():
 			if next_val == "test_lab":
 				target_scene = TEST_LAB_SCENE
+			elif next_val == "fortress":
+				target_scene = FORTRESS_SCENE
 			elif next_val == "nyc_city":
 				target_scene = NYC_CITY_SCENE
 			i += 1
@@ -166,6 +173,12 @@ func generate_city_and_optionally_play(seed_val: int, grid_size: int, launch_aft
 	return res
 
 
+func _on_play_fortress_pressed() -> void:
+	if _generating:
+		return
+	_load_scene_safe(FORTRESS_SCENE)
+
+
 func _on_test_lab_pressed() -> void:
 	if _generating:
 		return
@@ -204,7 +217,7 @@ func _on_quit_pressed() -> void:
 
 
 func _set_buttons_disabled(disabled: bool) -> void:
-	for btn in [play_nyc_button, random_seed_button, generate_city_button, test_lab_button, settings_button, quit_button]:
+	for btn in [play_nyc_button, play_fortress_button, random_seed_button, generate_city_button, test_lab_button, settings_button, quit_button]:
 		if btn != null:
 			btn.disabled = disabled
 

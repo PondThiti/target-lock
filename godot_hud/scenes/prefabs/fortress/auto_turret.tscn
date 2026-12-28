@@ -1,0 +1,70 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/auto_turret.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/fortress/turret_base.glb" id="2_base"]
+[ext_resource type="PackedScene" path="res://assets/models/fortress/turret_head.glb" id="3_head"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_base"]
+height = 1.35
+radius = 1.15
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_laser"]
+top_radius = 0.012
+bottom_radius = 0.014
+height = 24.0
+radial_segments = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_flash"]
+radius = 0.16
+height = 0.32
+radial_segments = 10
+rings = 6
+
+[node name="AutoTurret" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="BaseModel" parent="." instance=ExtResource("2_base")]
+
+[node name="BaseCollider" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BaseCollider"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.675, 0)
+shape = SubResource("CylinderShape3D_base")
+
+[node name="YawPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+
+[node name="PitchPivot" type="Node3D" parent="YawPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
+
+[node name="HeadModel" parent="YawPivot/PitchPivot" instance=ExtResource("3_head")]
+
+[node name="OpticalCamera" type="Camera3D" parent="YawPivot/PitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0.42)
+cull_mask = 1
+fov = 38.0
+near = 0.08
+far = 220.0
+
+[node name="TurretViewCamera" type="Camera3D" parent="YawPivot/PitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0.42)
+current = true
+fov = 38.0
+near = 0.08
+far = 220.0
+
+[node name="MuzzlePoint" type="Marker3D" parent="YawPivot/PitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.22)
+
+[node name="LaserBeam" type="MeshInstance3D" parent="YawPivot/PitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.023, 0.999735, 0, -0.999735, 0.023, 0, 0.28, -14.22)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_laser")
+
+[node name="MuzzleFlash" type="MeshInstance3D" parent="YawPivot/PitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.28)
+visible = false
+layers = 2
+cast_shadow = 0
+mesh = SubResource("SphereMesh_flash")

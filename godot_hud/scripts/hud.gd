@@ -7,6 +7,9 @@ extends Control
 
 const HudLogicScript := preload("res://scripts/hud_logic.gd")
 
+signal detections_received(detections: Array, frame_id: int, ts: float)
+signal hud_event_emitted(event_name: String, cls_name: String)
+
 const COLOR_BG := Color(0.03, 0.05, 0.09, 0.90)
 const COLOR_GRID := Color(0.10, 0.45, 0.58, 0.14)
 const COLOR_PANEL_BG := Color(0.04, 0.08, 0.14, 0.78)
@@ -28,6 +31,8 @@ const COLOR_TEXT_MUTED := Color(0.55, 0.74, 0.84, 0.85)
 @export var pause_menu_enabled: bool = false
 
 var status_banner: String = ""
+var turret_status_text: String = ""
+var turret_status_color: Color = COLOR_CYAN
 var mouse_captured: bool = true
 var input_blocked: bool = false
 var camera_mode_label: String = "FPS"
@@ -126,13 +131,49 @@ func _poll_udp() -> void:
 		if raw.is_empty():
 			continue
 		var text: String = raw.get_string_from_utf8()
-		_logic.apply_detection_packet(text)
+		inject_detection_packet(text)
+
+
+func inject_detection_packet(json_text: String) -> bool:
+	var ok: bool = _logic.apply_detection_packet(json_text)
+	if ok:
+		detections_received.emit(_logic.detections, _logic.last_frame, _logic.last_ts)
+	return ok
+
+
+func get_live_detections() -> Array[Dictionary]:
+	return _logic.detections
+
+
+func is_link_active() -> bool:
+	return _logic.is_link_active()
+
+
+func is_locked() -> bool:
+	return _logic.is_locked
+
+
+func is_locking() -> bool:
+	return _logic.is_locking()
+
+
+func get_locked_class() -> String:
+	return _logic.locked_cls
+
+
+func get_lock_progress() -> float:
+	return _logic.lock_progress
+
+
+func request_fire() -> void:
+	_fire_queued = true
 
 
 func _send_event(ev: Dictionary) -> void:
 	var event_name: String = String(ev.get("event", "idle"))
 	var cls_name: String = String(ev.get("cls", ""))
 	_last_event_label = event_name.to_upper()
+	hud_event_emitted.emit(event_name, cls_name)
 	if not _tx_ready:
 		return
 	var payload: String = HudLogicScript.build_event_packet(event_name, cls_name)
@@ -427,22 +468,42 @@ func _draw_status_panels(vp: Vector2, font: Font) -> void:
 		)
 
 	# Tiny mouse-unlock hint shown ONLY when cursor is unlocked (MOUSE_MODE_VISIBLE) and not paused.
+	var top_pill_y: float = 28.0
 	if not input_blocked and not _is_mouse_currently_captured():
 		var unlock_hint: String = "CLICK SCREEN TO LOCK MOUSE | ESC: MENU" if pause_menu_enabled else "CLICK SCREEN TO LOCK MOUSE | ESC: UNLOCK"
 		var uh_w: float = font.get_string_size(unlock_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		var pill_w: float = uh_w + 22.0
 		var pill_h: float = 24.0
-		var pill_rect := Rect2((vp.x - pill_w) * 0.5, 28.0, pill_w, pill_h)
+		var pill_rect := Rect2((vp.x - pill_w) * 0.5, top_pill_y, pill_w, pill_h)
 		draw_rect(pill_rect, COLOR_PANEL_BG, true)
 		draw_rect(pill_rect, COLOR_AMBER, false, 1.4)
 		draw_string(
 			font,
-			Vector2((vp.x - uh_w) * 0.5, 44.5),
+			Vector2((vp.x - uh_w) * 0.5, top_pill_y + 16.5),
 			unlock_hint,
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			13,
 			COLOR_AMBER
+		)
+		top_pill_y += 30.0
+
+	# Optional Auto-Lock Turret telemetry badge (top-center, drawn on HUD overlay only).
+	if not turret_status_text.is_empty():
+		var ts_w: float = font.get_string_size(turret_status_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var ts_pill_w: float = ts_w + 24.0
+		var ts_pill_h: float = 24.0
+		var ts_rect := Rect2((vp.x - ts_pill_w) * 0.5, top_pill_y, ts_pill_w, ts_pill_h)
+		draw_rect(ts_rect, COLOR_PANEL_BG, true)
+		draw_rect(ts_rect, turret_status_color, false, 1.5)
+		draw_string(
+			font,
+			Vector2((vp.x - ts_w) * 0.5, top_pill_y + 16.5),
+			turret_status_text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			13,
+			turret_status_color
 		)
 
 	# Bottom hint bar.

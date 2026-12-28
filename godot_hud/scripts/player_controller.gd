@@ -67,6 +67,7 @@ var _auto_capture_grace_timer: float = 1.5
 var _drone_velocity: Vector3 = Vector3.ZERO
 var _current_fov: float = 70.0
 var _last_applied_base_fov: float = -1.0
+var external_camera_override: bool = false
 
 
 func _ready() -> void:
@@ -248,7 +249,23 @@ func is_drone_mode() -> bool:
 
 
 func get_camera_mode_name() -> String:
+	if external_camera_override and _world_controller != null and _world_controller.has_method("get_active_mode_label"):
+		return String(_world_controller.call("get_active_mode_label"))
 	return "DRONE" if camera_mode == CameraMode.DRONE else "FPS"
+
+
+func set_external_camera_override(enabled: bool) -> void:
+	external_camera_override = enabled
+	velocity = Vector3.ZERO
+	_drone_velocity = Vector3.ZERO
+	if not enabled and main_camera != null:
+		main_camera.current = true
+		if _clean_camera != null:
+			_clean_camera.cull_mask = 0xFFFFFFFF
+		_sync_clean_camera()
+	if _pause_menu != null and _pause_menu.has_method("update_mode_label"):
+		_pause_menu.call("update_mode_label", get_camera_mode_name())
+	_sync_hud_state()
 
 
 func set_paused(paused: bool) -> void:
@@ -345,6 +362,8 @@ func _apply_angles() -> void:
 
 
 func _sync_clean_camera() -> void:
+	if external_camera_override:
+		return
 	if _clean_camera == null or main_camera == null:
 		return
 	_clean_camera.global_transform = main_camera.global_transform
@@ -357,7 +376,7 @@ func _sync_hud_state() -> void:
 	if _hud == null:
 		return
 	_hud.set("camera_mode_label", get_camera_mode_name())
-	_hud.set("drone_mode_active", is_drone_mode())
+	_hud.set("drone_mode_active", (not external_camera_override) and is_drone_mode())
 	_hud.set("mouse_captured", is_mouse_captured())
 	_hud.set("input_blocked", _paused)
 
@@ -367,7 +386,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseMotion:
-		if not _paused and is_mouse_captured():
+		if not external_camera_override and not _paused and is_mouse_captured():
 			var mm: InputEventMouseMotion = event
 			var sens_rad: float = mouse_sensitivity * MOUSE_RAD_PER_SENS_UNIT
 			var y_sign: float = -1.0 if invert_y else 1.0
@@ -392,7 +411,7 @@ func _input(event: InputEvent) -> void:
 				vp_c.set_input_as_handled()
 			return
 		# Drone FOV zoom via mouse wheel (controlled by SettingsManager.zoom_sensitivity)
-		if mb.pressed and is_mouse_captured() and camera_mode == CameraMode.DRONE:
+		if not external_camera_override and mb.pressed and is_mouse_captured() and camera_mode == CameraMode.DRONE:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				_current_fov = clampf(_current_fov - zoom_sensitivity, fov_min, fov_max)
 				if main_camera != null:
@@ -428,7 +447,10 @@ func _input(event: InputEvent) -> void:
 						vp_t.set_input_as_handled()
 			KEY_V:
 				if not _paused:
-					toggle_camera_mode()
+					if _world_controller != null and _world_controller.has_method("handle_mode_toggle"):
+						_world_controller.call("handle_mode_toggle", self)
+					else:
+						toggle_camera_mode()
 					var vp_v: Viewport = get_viewport()
 					if vp_v != null:
 						vp_v.set_input_as_handled()
@@ -456,7 +478,7 @@ func _process(delta: float) -> void:
 			if DisplayServer.get_name() != "headless" and DisplayServer.window_is_focused():
 				capture_mouse()
 
-	if not _paused:
+	if not _paused and not external_camera_override:
 		var yaw_delta: float = 0.0
 		var pitch_delta: float = 0.0
 		if Input.is_key_pressed(KEY_LEFT):
@@ -477,7 +499,7 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _paused:
+	if _paused or external_camera_override:
 		return
 
 	if camera_mode == CameraMode.FPS:
@@ -580,7 +602,10 @@ func _on_pause_randomize() -> void:
 
 
 func _on_pause_toggle_mode() -> void:
-	toggle_camera_mode()
+	if _world_controller != null and _world_controller.has_method("handle_mode_toggle"):
+		_world_controller.call("handle_mode_toggle", self)
+	else:
+		toggle_camera_mode()
 
 
 func _on_pause_main_menu() -> void:

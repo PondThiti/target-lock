@@ -78,6 +78,7 @@ func _verify_main_menu_and_generate_city() -> void:
 	root.add_child(menu)
 
 	var play_btn: Button = menu.get_node_or_null("CenterWrap/MainCard/VBox/PlayNycButton") as Button
+	var fort_btn: Button = menu.get_node_or_null("CenterWrap/MainCard/VBox/PlayFortressButton") as Button
 	var gen_btn: Button = menu.get_node_or_null("CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/GenerateCityButton") as Button
 	var rand_btn: Button = menu.get_node_or_null("CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow/RandomSeedButton") as Button
 	var seed_box: SpinBox = menu.get_node_or_null("CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow/SeedSpinBox") as SpinBox
@@ -88,6 +89,7 @@ func _verify_main_menu_and_generate_city() -> void:
 	var settings_panel: Control = menu.get_node_or_null("SettingsPanel") as Control
 
 	_check(play_btn != null and play_btn.pressed.get_connections().size() >= 1, "PlayNycButton missing or disconnected")
+	_check(fort_btn != null and fort_btn.pressed.get_connections().size() >= 1, "PlayFortressButton missing or disconnected")
 	_check(gen_btn != null and gen_btn.pressed.get_connections().size() >= 1, "GenerateCityButton missing or disconnected")
 	_check(rand_btn != null and rand_btn.pressed.get_connections().size() >= 1, "RandomSeedButton missing or disconnected")
 	_check(seed_box != null, "SeedSpinBox missing")

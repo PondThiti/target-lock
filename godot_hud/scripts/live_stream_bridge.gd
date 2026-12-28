@@ -7,6 +7,7 @@ extends Node
 @export var player_path: NodePath = NodePath("../Player")
 @export var hud_path: NodePath = NodePath("../HUDLayer/MainHUD")
 @export var scene_label: String = "NYC MANHATTAN"
+@export var controls_hint: String = "[1]LOFT [2]STREET [3]DRONE [R]RANDOM [V]MODE [ESC]MENU"
 
 @export var stream_enabled: bool = true
 @export var stream_host: String = "127.0.0.1"
@@ -165,9 +166,10 @@ func _refresh_hud_banner() -> void:
 	if _player != null and _player.has_method("get_camera_mode_name"):
 		mode_label = String(_player.call("get_camera_mode_name"))
 
-	var banner: String = "%s | MODE:%s | CLEAN FEED 640x360:%s | [1]LOFT [2]STREET [3]DRONE [R]RANDOM [V]MODE [ESC]MENU" % [
+	var banner: String = "%s | MODE:%s | CLEAN FEED 640x360:%s | %s" % [
 		scene_label,
 		mode_label,
 		stream_state,
+		controls_hint,
 	]
 	_hud.set("status_banner", banner)
