@@ -21,8 +21,10 @@ const SIZE_OPTIONS: Array[int] = [3, 5, 7]
 @onready var generate_city_button: Button = $CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/GenerateCityButton
 @onready var generator_status_label: Label = $CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/GeneratorStatusLabel
 @onready var test_lab_button: Button = $CenterWrap/MainCard/VBox/TestLabButton
+@onready var settings_button: Button = $CenterWrap/MainCard/VBox/SettingsButton
 @onready var quit_button: Button = $CenterWrap/MainCard/VBox/QuitButton
 @onready var status_footer_label: Label = $CenterWrap/MainCard/VBox/StatusFooterLabel
+@onready var settings_panel: Control = $SettingsPanel
 
 var _generating: bool = false
 var _last_generated_path: String = NYC_CITY_SCENE
@@ -55,8 +57,13 @@ func _connect_signals() -> void:
 		generate_city_button.pressed.connect(_on_generate_city_pressed)
 	if test_lab_button != null and not test_lab_button.pressed.is_connected(_on_test_lab_pressed):
 		test_lab_button.pressed.connect(_on_test_lab_pressed)
+	if settings_button != null and not settings_button.pressed.is_connected(_on_settings_pressed):
+		settings_button.pressed.connect(_on_settings_pressed)
 	if quit_button != null and not quit_button.pressed.is_connected(_on_quit_pressed):
 		quit_button.pressed.connect(_on_quit_pressed)
+	if settings_panel != null and settings_panel.has_signal("closed"):
+		if not settings_panel.is_connected("closed", _on_settings_closed):
+			settings_panel.connect("closed", _on_settings_closed)
 
 
 func _update_status_footer() -> void:
@@ -165,12 +172,39 @@ func _on_test_lab_pressed() -> void:
 	_load_scene_safe(TEST_LAB_SCENE)
 
 
+func _on_settings_pressed() -> void:
+	if _generating or settings_panel == null:
+		return
+	if settings_panel.visible:
+		if settings_panel.has_method("close_panel"):
+			settings_panel.call("close_panel", true)
+	else:
+		if settings_panel.has_method("open_panel"):
+			settings_panel.call("open_panel")
+
+
+func _on_settings_closed() -> void:
+	if settings_button != null and is_inside_tree():
+		settings_button.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if settings_panel != null and settings_panel.visible and event is InputEventKey:
+		var ke: InputEventKey = event
+		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
+			if settings_panel.has_method("close_panel"):
+				settings_panel.call("close_panel", true)
+			var vp: Viewport = get_viewport()
+			if vp != null:
+				vp.set_input_as_handled()
+
+
 func _on_quit_pressed() -> void:
 	get_tree().quit()
 
 
 func _set_buttons_disabled(disabled: bool) -> void:
-	for btn in [play_nyc_button, random_seed_button, generate_city_button, test_lab_button, quit_button]:
+	for btn in [play_nyc_button, random_seed_button, generate_city_button, test_lab_button, settings_button, quit_button]:
 		if btn != null:
 			btn.disabled = disabled
 

@@ -11,6 +11,10 @@ config/name="YOLO26 Sci-Fi HUD"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.2", "GL Compatibility")
 
+[autoload]
+
+SettingsManager="*res://scripts/settings_manager.gd"
+
 [display]
 
 window/size/viewport_width=1280

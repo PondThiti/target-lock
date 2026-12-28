@@ -83,7 +83,9 @@ func _verify_main_menu_and_generate_city() -> void:
 	var seed_box: SpinBox = menu.get_node_or_null("CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow/SeedSpinBox") as SpinBox
 	var size_opt: OptionButton = menu.get_node_or_null("CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SizeRow/SizeOptionButton") as OptionButton
 	var lab_btn: Button = menu.get_node_or_null("CenterWrap/MainCard/VBox/TestLabButton") as Button
+	var settings_btn: Button = menu.get_node_or_null("CenterWrap/MainCard/VBox/SettingsButton") as Button
 	var quit_btn: Button = menu.get_node_or_null("CenterWrap/MainCard/VBox/QuitButton") as Button
+	var settings_panel: Control = menu.get_node_or_null("SettingsPanel") as Control
 
 	_check(play_btn != null and play_btn.pressed.get_connections().size() >= 1, "PlayNycButton missing or disconnected")
 	_check(gen_btn != null and gen_btn.pressed.get_connections().size() >= 1, "GenerateCityButton missing or disconnected")
@@ -91,6 +93,8 @@ func _verify_main_menu_and_generate_city() -> void:
 	_check(seed_box != null, "SeedSpinBox missing")
 	_check(size_opt != null and size_opt.item_count == 3, "SizeOptionButton must have 3 sizes (3x3, 5x5, 7x7)")
 	_check(lab_btn != null and lab_btn.pressed.get_connections().size() >= 1, "TestLabButton missing or disconnected")
+	_check(settings_btn != null and settings_btn.pressed.get_connections().size() >= 1, "SettingsButton missing or disconnected")
+	_check(settings_panel != null, "MainMenu SettingsPanel missing")
 	_check(quit_btn != null and quit_btn.pressed.get_connections().size() >= 1, "QuitButton missing or disconnected")
 
 	# Trigger Generate City directly into a temporary user:// test scene so we verify runtime generation & disk save!

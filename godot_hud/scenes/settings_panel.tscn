@@ -1,0 +1,351 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Theme" path="res://assets/ui_theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/settings_panel.gd" id="2_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_section"]
+bg_color = Color(0.05, 0.10, 0.17, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.15, 0.78, 0.94, 0.45)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+
+[node name="SettingsPanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
+
+[node name="DimBackdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.84)
+
+[node name="CenterWrap" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SettingsCard" type="PanelContainer" parent="CenterWrap"]
+custom_minimum_size = Vector2(700, 0)
+layout_mode = 2
+
+[node name="RootVBox" type="VBoxContainer" parent="CenterWrap/SettingsCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="CenterWrap/SettingsCard/RootVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.18, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "ตั้งค่าการควบคุมและความไว // CONTROLS & SENSITIVITY"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterWrap/SettingsCard/RootVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.82, 0.92, 1)
+theme_override_font_sizes/font_size = 13
+text = "ปรับค่าได้ทันทีระหว่างเล่น และบันทึกอัตโนมัติลง user://settings.cfg"
+horizontal_alignment = 1
+
+[node name="HSeparatorTop" type="HSeparator" parent="CenterWrap/SettingsCard/RootVBox"]
+layout_mode = 2
+
+[node name="ScrollArea" type="ScrollContainer" parent="CenterWrap/SettingsCard/RootVBox"]
+custom_minimum_size = Vector2(656, 420)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="SectionsVBox" type="VBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="MouseSection" type="PanelContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_section")
+
+[node name="VBox" type="VBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderLabel" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.80, 0.24, 1)
+theme_override_font_sizes/font_size = 15
+text = "การควบคุมเมาส์ (Mouse Control)"
+
+[node name="MouseSensRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox/MouseSensRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ความไวเมาส์ (Mouse Sensitivity)"
+
+[node name="MouseSensitivitySlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox/MouseSensRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.05
+max_value = 1.5
+step = 0.01
+value = 0.25
+
+[node name="MouseSensitivityValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox/MouseSensRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "0.25"
+horizontal_alignment = 2
+
+[node name="InvertYRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox/InvertYRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "กลับแกน Y (Invert Y-Axis)"
+
+[node name="InvertYToggle" type="CheckButton" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/MouseSection/VBox/InvertYRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ปิด (OFF)"
+
+[node name="FpsSection" type="PanelContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_section")
+
+[node name="VBox" type="VBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderLabel" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.80, 0.24, 1)
+theme_override_font_sizes/font_size = 15
+text = "โหมดเดิน (FPS Movement)"
+
+[node name="WalkSpeedRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox/WalkSpeedRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ความเร็วเดิน (Walk Speed)"
+
+[node name="FpsWalkSpeedSlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox/WalkSpeedRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 1.5
+max_value = 10.0
+step = 0.1
+value = 3.8
+
+[node name="FpsWalkSpeedValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox/WalkSpeedRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "3.8 m/s"
+horizontal_alignment = 2
+
+[node name="SprintMultRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox/SprintMultRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ตัวคูณวิ่งไว (Sprint Multiplier)"
+
+[node name="FpsSprintMultiplierSlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox/SprintMultRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 1.2
+max_value = 3.0
+step = 0.1
+value = 1.8
+
+[node name="FpsSprintMultiplierValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/FpsSection/VBox/SprintMultRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "1.8x"
+horizontal_alignment = 2
+
+[node name="DroneSection" type="PanelContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_section")
+
+[node name="VBox" type="VBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderLabel" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.80, 0.24, 1)
+theme_override_font_sizes/font_size = 15
+text = "โหมดโดรนและกล้อง (Drone & Camera)"
+
+[node name="DroneSpeedRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/DroneSpeedRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ความเร็วบินโดรน (Drone Speed)"
+
+[node name="DroneFlySpeedSlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/DroneSpeedRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 3.0
+max_value = 25.0
+step = 0.5
+value = 10.0
+
+[node name="DroneFlySpeedValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/DroneSpeedRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "10.0 m/s"
+horizontal_alignment = 2
+
+[node name="DroneSmoothRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/DroneSmoothRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ความนุ่มนวลโดรน (Drone Smoothness)"
+
+[node name="DroneSmoothnessSlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/DroneSmoothRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 1.0
+max_value = 15.0
+step = 0.5
+value = 6.0
+
+[node name="DroneSmoothnessValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/DroneSmoothRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "6.0"
+horizontal_alignment = 2
+
+[node name="ZoomSensRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/ZoomSensRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ความไวซูม (Zoom Sensitivity)"
+
+[node name="ZoomSensitivitySlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/ZoomSensRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 1.0
+max_value = 10.0
+step = 0.5
+value = 4.0
+
+[node name="ZoomSensitivityValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/ZoomSensRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "4.0°"
+horizontal_alignment = 2
+
+[node name="BaseFovRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/BaseFovRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "มุมมองกว้างเริ่มต้น (Base FOV)"
+
+[node name="BaseFovSlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/BaseFovRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 50.0
+max_value = 100.0
+step = 1.0
+value = 70.0
+
+[node name="BaseFovValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/BaseFovRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "70°"
+horizontal_alignment = 2
+
+[node name="HSeparatorBottom" type="HSeparator" parent="CenterWrap/SettingsCard/RootVBox"]
+layout_mode = 2
+
+[node name="FooterRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResetDefaultsButton" type="Button" parent="CenterWrap/SettingsCard/RootVBox/FooterRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.82, 0.34, 1)
+text = "คืนค่าเริ่มต้น (Reset Defaults)"
+
+[node name="SaveBackButton" type="Button" parent="CenterWrap/SettingsCard/RootVBox/FooterRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.24, 0.96, 1, 1)
+text = "บันทึกและกลับ (Save & Back)"

@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Theme" path="res://assets/ui_theme.tres" id="1_theme"]
 [ext_resource type="Script" path="res://scripts/main_menu.gd" id="2_script"]
+[ext_resource type="PackedScene" path="res://scenes/settings_panel.tscn" id="3_settings"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gen_panel"]
 bg_color = Color(0.05, 0.10, 0.17, 0.92)
@@ -60,7 +61,7 @@ layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="CenterWrap/MainCard"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="TitleLabel" type="Label" parent="CenterWrap/MainCard/VBox"]
 layout_mode = 2
@@ -80,7 +81,7 @@ horizontal_alignment = 1
 layout_mode = 2
 
 [node name="PlayNycButton" type="Button" parent="CenterWrap/MainCard/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "เข้าเมือง New York (Play New York City)"
@@ -154,12 +155,18 @@ theme_override_font_sizes/font_size = 13
 text = "พร้อมสร้างเมือง Manhattan 5x5 + ห้องพัก Loft + รถแท็กซี่ + NPC เดินถือเป้าหมาย"
 
 [node name="TestLabButton" type="Button" parent="CenterWrap/MainCard/VBox"]
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 text = "ห้องทดลอง (Test Lab — envA / envB / envC Benchmark)"
 
-[node name="QuitButton" type="Button" parent="CenterWrap/MainCard/VBox"]
+[node name="SettingsButton" type="Button" parent="CenterWrap/MainCard/VBox"]
 custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+text = "ตั้งค่า (Settings — Sensitivity / Speed / FOV)"
+
+[node name="QuitButton" type="Button" parent="CenterWrap/MainCard/VBox"]
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.48, 0.48, 1)
 text = "ออกจากโปรแกรม (Quit)"
@@ -181,3 +188,5 @@ theme_override_colors/font_color = Color(0.46, 0.72, 0.84, 1)
 theme_override_font_sizes/font_size = 12
 text = "NYC Map: READY  |  Test Lab: READY  |  Clean Feed: 640x360 TCP :5007  |  UDP :5005 / :5006"
 horizontal_alignment = 1
+
+[node name="SettingsPanel" parent="." instance=ExtResource("3_settings")]

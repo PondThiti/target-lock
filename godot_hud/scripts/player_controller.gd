@@ -18,6 +18,7 @@ enum CameraMode { FPS, DRONE }
 const PITCH_MIN: float = -1.42
 const PITCH_MAX: float = 1.42
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
+const MOUSE_RAD_PER_SENS_UNIT: float = 0.01
 
 @export var clean_viewport_path: NodePath = NodePath("../CleanFeedViewport")
 @export var clean_camera_path: NodePath = NodePath("../CleanFeedViewport/CleanCamera")
@@ -27,23 +28,26 @@ const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 
 @export var camera_mode: CameraMode = CameraMode.FPS
 @export var eye_height: float = 1.68
-@export var walk_speed: float = 4.6
-@export var sprint_speed: float = 8.2
+@export var walk_speed: float = 3.8
+@export var sprint_multiplier: float = 1.8
+@export var sprint_speed: float = 6.84
 @export var jump_velocity: float = 6.2
 @export var gravity: float = 18.0
 
-@export var drone_speed: float = 10.5
-@export var drone_boost_speed: float = 21.0
-@export var drone_damping: float = 7.5
+@export var drone_speed: float = 10.0
+@export var drone_boost_speed: float = 20.0
+@export var drone_damping: float = 6.0
 @export var drone_min_y: float = 0.6
 @export var drone_max_y: float = 95.0
 @export var world_bound_xz: float = 135.0
 
-@export var mouse_sensitivity: float = 0.0028
+@export var mouse_sensitivity: float = 0.25
+@export var invert_y: bool = false
+@export var zoom_sensitivity: float = 4.0
 @export var key_look_speed: float = 1.8
 @export var fov_min: float = 35.0
-@export var fov_max: float = 75.0
-@export var default_fov: float = 55.0
+@export var fov_max: float = 100.0
+@export var default_fov: float = 70.0
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var main_camera: Camera3D = $CameraPivot/MainCamera
@@ -61,7 +65,8 @@ var _user_unlocked_mouse: bool = false
 var _headless_mouse_captured: bool = false
 var _auto_capture_grace_timer: float = 1.5
 var _drone_velocity: Vector3 = Vector3.ZERO
-var _current_fov: float = 55.0
+var _current_fov: float = 70.0
+var _last_applied_base_fov: float = -1.0
 
 
 func _ready() -> void:
@@ -94,6 +99,8 @@ func _ready() -> void:
 
 	_connect_pause_menu()
 	_connect_window_focus()
+	_connect_settings_manager()
+	apply_settings_from_manager()
 	_sync_angles_from_nodes()
 	_sync_clean_camera()
 	_sync_hud_state()
@@ -103,12 +110,54 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	var sm: Node = _get_settings_manager()
+	if sm != null and sm.has_signal("settings_changed"):
+		if sm.is_connected("settings_changed", apply_settings_from_manager):
+			sm.disconnect("settings_changed", apply_settings_from_manager)
 	var win: Window = get_window()
 	if win != null:
 		if win.focus_entered.is_connected(_on_window_focus_in):
 			win.focus_entered.disconnect(_on_window_focus_in)
 		if win.focus_exited.is_connected(_on_window_focus_out):
 			win.focus_exited.disconnect(_on_window_focus_out)
+
+
+func _get_settings_manager() -> Node:
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("SettingsManager")
+
+
+func _connect_settings_manager() -> void:
+	var sm: Node = _get_settings_manager()
+	if sm != null and sm.has_signal("settings_changed"):
+		if not sm.is_connected("settings_changed", apply_settings_from_manager):
+			sm.connect("settings_changed", apply_settings_from_manager)
+
+
+func apply_settings_from_manager() -> void:
+	var sm: Node = _get_settings_manager()
+	if sm == null:
+		return
+	mouse_sensitivity = float(sm.get("mouse_sensitivity"))
+	invert_y = bool(sm.get("invert_y"))
+	walk_speed = float(sm.get("fps_walk_speed"))
+	sprint_multiplier = float(sm.get("fps_sprint_multiplier"))
+	sprint_speed = walk_speed * sprint_multiplier
+	drone_speed = float(sm.get("drone_fly_speed"))
+	drone_boost_speed = drone_speed * 2.0
+	drone_damping = float(sm.get("drone_smoothness"))
+	zoom_sensitivity = float(sm.get("zoom_sensitivity"))
+
+	var new_base_fov: float = clampf(float(sm.get("base_fov")), fov_min, fov_max)
+	default_fov = new_base_fov
+	if _last_applied_base_fov < 0.0 or not is_equal_approx(new_base_fov, _last_applied_base_fov) or camera_mode == CameraMode.FPS:
+		_current_fov = new_base_fov
+		if main_camera != null:
+			main_camera.fov = _current_fov
+	_last_applied_base_fov = new_base_fov
+	_sync_clean_camera()
 
 
 func _connect_pause_menu() -> void:
@@ -224,6 +273,9 @@ func toggle_camera_mode() -> void:
 		camera_mode = CameraMode.FPS
 		velocity = Vector3.ZERO
 		_drone_velocity = Vector3.ZERO
+		_current_fov = clampf(default_fov, fov_min, fov_max)
+		if main_camera != null:
+			main_camera.fov = _current_fov
 		_snap_down_if_high_above_ground()
 	if _pause_menu != null and _pause_menu.has_method("update_mode_label"):
 		_pause_menu.call("update_mode_label", get_camera_mode_name())
@@ -317,8 +369,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		if not _paused and is_mouse_captured():
 			var mm: InputEventMouseMotion = event
-			_yaw -= mm.relative.x * mouse_sensitivity
-			_pitch = clampf(_pitch - mm.relative.y * mouse_sensitivity, PITCH_MIN, PITCH_MAX)
+			var sens_rad: float = mouse_sensitivity * MOUSE_RAD_PER_SENS_UNIT
+			var y_sign: float = -1.0 if invert_y else 1.0
+			_yaw -= mm.relative.x * sens_rad
+			_pitch = clampf(_pitch - mm.relative.y * sens_rad * y_sign, PITCH_MIN, PITCH_MAX)
 			_apply_angles()
 			_sync_clean_camera()
 			var vp: Viewport = get_viewport()
@@ -337,16 +391,16 @@ func _input(event: InputEvent) -> void:
 			if vp_c != null:
 				vp_c.set_input_as_handled()
 			return
-		# Drone FOV zoom via mouse wheel (35..75 deg)
+		# Drone FOV zoom via mouse wheel (controlled by SettingsManager.zoom_sensitivity)
 		if mb.pressed and is_mouse_captured() and camera_mode == CameraMode.DRONE:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-				_current_fov = clampf(_current_fov - 3.0, fov_min, fov_max)
+				_current_fov = clampf(_current_fov - zoom_sensitivity, fov_min, fov_max)
 				if main_camera != null:
 					main_camera.fov = _current_fov
 				_sync_clean_camera()
 				return
 			if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				_current_fov = clampf(_current_fov + 3.0, fov_min, fov_max)
+				_current_fov = clampf(_current_fov + zoom_sensitivity, fov_min, fov_max)
 				if main_camera != null:
 					main_camera.fov = _current_fov
 				_sync_clean_camera()
@@ -359,7 +413,10 @@ func _input(event: InputEvent) -> void:
 			return
 		match ke.keycode:
 			KEY_ESCAPE:
-				set_paused(not _paused)
+				if _paused and _pause_menu != null and _pause_menu.has_method("is_settings_open") and bool(_pause_menu.call("is_settings_open")):
+					_pause_menu.call("close_settings_panel")
+				else:
+					set_paused(not _paused)
 				var vp_e: Viewport = get_viewport()
 				if vp_e != null:
 					vp_e.set_input_as_handled()
@@ -494,7 +551,8 @@ func _step_drone_physics(delta: float) -> void:
 
 	var max_spd: float = drone_boost_speed if Input.is_key_pressed(KEY_SHIFT) else drone_speed
 	var target_vel: Vector3 = input_dir.normalized() * max_spd if input_dir.length_squared() > 0.0001 else Vector3.ZERO
-	_drone_velocity = _drone_velocity.lerp(target_vel, clampf(drone_damping * delta, 0.0, 1.0))
+	var smooth_alpha: float = 1.0 - exp(-maxf(drone_damping, 0.1) * delta)
+	_drone_velocity = _drone_velocity.lerp(target_vel, clampf(smooth_alpha, 0.0, 1.0))
 
 	global_position += _drone_velocity * delta
 	global_position.x = clampf(global_position.x, -world_bound_xz, world_bound_xz)
