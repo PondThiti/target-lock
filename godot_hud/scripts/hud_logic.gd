@@ -36,6 +36,7 @@ var candidate_cls: String = ""
 var is_locked: bool = false
 var locked_cls: String = ""
 var locked_rect: Rect2 = Rect2()
+var locked_det_norm: Dictionary = {}
 var lock_heartbeat_timer: float = 0.0
 
 var score: int = 0
@@ -199,6 +200,7 @@ func step(dt: float, viewport_size: Vector2, fire_pressed: bool) -> Array[Dictio
 
 	candidate_cls = target_cls
 	locked_rect = target_rect
+	locked_det_norm = target["det"]
 
 	var was_locked: bool = is_locked
 	if not is_locked:
@@ -275,6 +277,7 @@ func _find_crosshair_target(crosshair: Vector2, viewport_size: Vector2) -> Dicti
 		"cls": String(best_det["cls"]),
 		"conf": best_conf,
 		"rect": best_rect,
+		"det": best_det,
 	}
 
 
@@ -283,6 +286,7 @@ func _reset_lock_and_emit_idle(events: Array[Dictionary]) -> void:
 	lock_progress = 0.0
 	candidate_cls = ""
 	locked_rect = Rect2()
+	locked_det_norm = {}
 	lock_heartbeat_timer = 0.0
 	if is_locked:
 		is_locked = false

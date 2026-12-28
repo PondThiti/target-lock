@@ -9,6 +9,9 @@ const HudLogicScript := preload("res://scripts/hud_logic.gd")
 
 signal detections_received(detections: Array, frame_id: int, ts: float)
 signal hud_event_emitted(event_name: String, cls_name: String)
+signal fire_attempted(was_hit: bool, hit_cls: String, locked_det_norm: Dictionary)
+
+const SHATTER_BANNER_DURATION: float = 0.6
 
 const COLOR_BG := Color(0.03, 0.05, 0.09, 0.90)
 const COLOR_GRID := Color(0.10, 0.45, 0.58, 0.14)
@@ -37,6 +40,9 @@ var mouse_captured: bool = true
 var input_blocked: bool = false
 var camera_mode_label: String = "FPS"
 var drone_mode_active: bool = false
+var targets_shattered: int = 0
+var respawn_pending_count: int = 0
+var respawn_next_remaining: float = 0.0
 
 var _logic: HudLogicScript = HudLogicScript.new()
 var _rx_udp: PacketPeerUDP = PacketPeerUDP.new()
@@ -45,6 +51,8 @@ var _rx_bound: bool = false
 var _tx_ready: bool = false
 var _fire_queued: bool = false
 var _last_event_label: String = "IDLE"
+var _shatter_flash_timer: float = 0.0
+var _shatter_flash_cls: String = ""
 
 
 func _ready() -> void:
@@ -112,6 +120,9 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_poll_udp()
 
+	if _shatter_flash_timer > 0.0:
+		_shatter_flash_timer = maxf(0.0, _shatter_flash_timer - maxf(0.0, delta))
+
 	var fire_now: bool = _fire_queued
 	_fire_queued = false
 
@@ -119,6 +130,12 @@ func _process(delta: float) -> void:
 	var events: Array[Dictionary] = _logic.step(delta, vp_size, fire_now)
 	for ev in events:
 		_send_event(ev)
+
+	if fire_now:
+		var fired_hit: bool = _logic.last_fire_was_hit
+		var hit_cls_str: String = _logic.last_hit_cls if fired_hit else ""
+		var det_copy: Dictionary = _logic.locked_det_norm.duplicate(true) if fired_hit else {}
+		fire_attempted.emit(fired_hit, hit_cls_str, det_copy)
 
 	queue_redraw()
 
@@ -165,6 +182,39 @@ func get_lock_progress() -> float:
 	return _logic.lock_progress
 
 
+func get_locked_detection_norm() -> Dictionary:
+	return _logic.locked_det_norm.duplicate(true)
+
+
+func notify_target_shattered(cls_name: String, total_shattered: int) -> void:
+	targets_shattered = maxi(0, total_shattered)
+	_shatter_flash_cls = cls_name
+	_shatter_flash_timer = SHATTER_BANNER_DURATION
+
+
+func set_respawn_status(pending_count: int, next_remaining_sec: float, total_shattered: int = -1) -> void:
+	respawn_pending_count = maxi(0, pending_count)
+	respawn_next_remaining = maxf(0.0, next_remaining_sec)
+	if total_shattered >= 0:
+		targets_shattered = total_shattered
+
+
+func get_shattered_counter_text() -> String:
+	return "TARGETS SHATTERED: %d" % targets_shattered
+
+
+func get_respawn_badge_text() -> String:
+	if respawn_pending_count <= 0:
+		return ""
+	return "RESPAWN IN: %.1fs (%d pending)" % [respawn_next_remaining, respawn_pending_count]
+
+
+func get_shatter_flash_text() -> String:
+	if _shatter_flash_timer <= 0.0 or _shatter_flash_cls.is_empty():
+		return ""
+	return "SHATTERED: %s" % _shatter_flash_cls.to_upper()
+
+
 func request_fire() -> void:
 	_fire_queued = true
 
@@ -197,6 +247,7 @@ func _draw() -> void:
 	_draw_detections(vp, center, font)
 	_draw_crosshair_and_lock(center, font)
 	_draw_fire_fx(vp, center, font)
+	_draw_shatter_flash(center, font)
 	_draw_status_panels(vp, font)
 
 
@@ -394,15 +445,50 @@ func _draw_fire_fx(vp: Vector2, center: Vector2, font: Font) -> void:
 		)
 
 
+func _draw_shatter_flash(center: Vector2, font: Font) -> void:
+	var txt: String = get_shatter_flash_text()
+	if txt.is_empty():
+		return
+	var alpha: float = clampf(_shatter_flash_timer / SHATTER_BANNER_DURATION, 0.0, 1.0)
+	var font_size: int = 16
+	var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var pill_w: float = tw + 26.0
+	var pill_h: float = 28.0
+	var pill_x: float = center.x - pill_w * 0.5
+	var pill_y: float = center.y + 96.0
+	var pill_rect := Rect2(pill_x, pill_y, pill_w, pill_h)
+	draw_rect(pill_rect, Color(0.06, 0.09, 0.14, 0.82 * alpha), true)
+	draw_rect(pill_rect, Color(1.0, 0.62, 0.16, 0.96 * alpha), false, 1.8)
+	draw_string(
+		font,
+		Vector2(center.x - tw * 0.5, pill_y + 19.5),
+		txt,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		font_size,
+		Color(1.0, 0.86, 0.36, alpha)
+	)
+
+
 func _draw_status_panels(vp: Vector2, font: Font) -> void:
-	# Top-left: Score & Combo readout.
-	var score_panel := Rect2(26.0, 26.0, 250.0, 92.0)
+	# Top-left: Score, Combo & Shattered Target counter.
+	var score_panel := Rect2(26.0, 26.0, 268.0, 114.0)
 	draw_rect(score_panel, COLOR_PANEL_BG, true)
 	draw_rect(score_panel, COLOR_PANEL_BORDER, false, 1.5)
 	draw_string(font, Vector2(40.0, 50.0), "YOLO26 TACTICAL HUD", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_CYAN)
 	draw_string(font, Vector2(40.0, 80.0), "SCORE  %06d" % _logic.score, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
 	var combo_color: Color = COLOR_AMBER if _logic.combo > 0 else COLOR_TEXT_MUTED
 	draw_string(font, Vector2(40.0, 105.0), "COMBO  x%d" % _logic.combo, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, combo_color)
+	var shat_color: Color = COLOR_GREEN if targets_shattered > 0 else COLOR_TEXT_MUTED
+	draw_string(font, Vector2(40.0, 129.0), get_shattered_counter_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, shat_color)
+
+	# Live respawn cooldown indicator pill (shown whenever >= 1 target is on cooldown).
+	var respawn_txt: String = get_respawn_badge_text()
+	if not respawn_txt.is_empty():
+		var respawn_panel := Rect2(26.0, 146.0, 268.0, 28.0)
+		draw_rect(respawn_panel, COLOR_PANEL_BG, true)
+		draw_rect(respawn_panel, COLOR_AMBER, false, 1.4)
+		draw_string(font, Vector2(38.0, 165.0), respawn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_AMBER)
 
 	# Top-right: Packet status (LINK ACTIVE / NO SIGNAL) & state.
 	var status_w: float = 270.0

@@ -83,3 +83,37 @@ func _spawn_target(cls_name: String, variant_idx: int) -> void:
 		inst.rotation.x = -0.22
 	target_mount.add_child(inst)
 	_target_inst = inst
+
+	var dest: Node = inst.get_node_or_null("Destructible")
+	if dest != null:
+		dest.set("owner_kind", "rail")
+		dest.set("owner_ref", self)
+
+
+func is_target_empty() -> bool:
+	if _target_inst == null or not is_instance_valid(_target_inst):
+		return true
+	var dest: Node = _target_inst.get_node_or_null("Destructible")
+	if dest != null and not bool(dest.get("is_intact")):
+		return true
+	return false
+
+
+func get_current_target() -> Node3D:
+	if is_target_empty():
+		return null
+	return _target_inst
+
+
+func on_rail_target_shattered(_dest: Node = null) -> void:
+	_target_inst = null
+
+
+func spawn_respawned_target(cls_name: String, variant_idx: int) -> Node3D:
+	_spawn_target(cls_name, variant_idx)
+	if _target_inst != null and is_instance_valid(_target_inst):
+		var final_sc: Vector3 = _target_inst.scale
+		var dest: Node = _target_inst.get_node_or_null("Destructible")
+		if dest != null and dest.has_method("play_pop_in"):
+			dest.call("play_pop_in", final_sc, 0.20, true)
+	return _target_inst

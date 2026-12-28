@@ -13,6 +13,25 @@ func _ready() -> void:
 	apply_variant(color_variant)
 
 
+func get_destructible() -> Node:
+	return get_node_or_null("Destructible")
+
+
+func is_intact() -> bool:
+	var d: Node = get_destructible()
+	if d != null:
+		return bool(d.get("is_intact"))
+	return visible
+
+
+func shatter(hit_position: Vector3 = Vector3.ZERO, hit_direction: Vector3 = Vector3.FORWARD) -> bool:
+	var d: Node = get_destructible()
+	if d != null and d.has_method("shatter"):
+		return bool(d.call("shatter", hit_position, hit_direction))
+	visible = false
+	return true
+
+
 func apply_variant(variant_idx: int) -> void:
 	color_variant = clampi(variant_idx, 0, 2)
 	var model_root: Node = get_node_or_null("Model")

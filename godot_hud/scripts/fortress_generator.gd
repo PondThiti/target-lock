@@ -17,6 +17,7 @@ const FORTRESS_WORLD_SCRIPT := preload("res://scripts/fortress_world_controller.
 const PLAYER_SCRIPT := preload("res://scripts/player_controller.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const STREAM_SCRIPT := preload("res://scripts/live_stream_bridge.gd")
+const RESPAWN_MANAGER_SCRIPT := preload("res://scripts/target_respawn_manager.gd")
 const PAUSE_MENU_SCENE := preload("res://scenes/pause_menu.tscn")
 
 const PREFAB_TURRET := preload("res://scenes/prefabs/fortress/auto_turret.tscn")
@@ -203,6 +204,17 @@ static func build_fortress_node(seed_val: int = 2026) -> Dictionary:
 	stream_bridge.set("scene_label", "FORTRESS DEFENSE")
 	stream_bridge.set("controls_hint", "[T]AUTO/MAN [F]AUTOFIRE [C]CLASS [V]VIEW [1]TURRET [2]FPS [3]DRONE [R]RANDOM [ESC]MENU")
 	root.add_child(stream_bridge)
+
+	# 11. Destructible Target Shatter & 3.0-Second Random Respawn Manager
+	var respawn_mgr := Node.new()
+	respawn_mgr.name = "TargetRespawnManager"
+	respawn_mgr.set_script(RESPAWN_MANAGER_SCRIPT)
+	respawn_mgr.set("scene_kind", "fortress")
+	respawn_mgr.set("world_targets_container_path", NodePath("../RangeTargets"))
+	respawn_mgr.set("default_target_scale_min", 1.38)
+	respawn_mgr.set("default_target_scale_max", 1.62)
+	respawn_mgr.set("min_player_respawn_dist", 1.25)
+	root.add_child(respawn_mgr)
 
 	var stats := {
 		"walls": int(perim_counts["walls"]),
@@ -528,6 +540,23 @@ static func _build_courtyard_and_targets(
 		apc.rotation_degrees.y = float(apc_specs[ai][1])
 		range_root.add_child(apc)
 		prop_count += 1
+
+	# 7. Reserve Unoccupied Tactical Spawn Slots (bench flanks & barricade ledges)
+	# so shattered targets immediately have alternative unoccupied slots to respawn into!
+	var reserve_slots: Array = [
+		["ReserveSpawn_BenchLeft", Vector3(-3.05, 0.65, 5.95)],
+		["ReserveSpawn_BenchRight", Vector3(3.05, 0.65, 5.95)],
+		["ReserveSpawn_SandbagL", Vector3(-8.50, 0.92, 2.20)],
+		["ReserveSpawn_SandbagR", Vector3(8.50, 0.92, 2.20)],
+		["ReserveSpawn_MidStandL", Vector3(-5.50, 0.65, 6.20)],
+		["ReserveSpawn_MidStandR", Vector3(5.50, 0.65, 6.20)],
+	]
+	for rs_spec in reserve_slots:
+		var mk := Marker3D.new()
+		mk.name = String(rs_spec[0])
+		mk.position = rs_spec[1]
+		mk.add_to_group("fortress_target_spawns", true)
+		range_root.add_child(mk)
 
 	return {"props": prop_count, "targets": target_count, "rails": rail_count}
 

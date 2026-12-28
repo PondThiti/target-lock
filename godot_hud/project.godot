@@ -29,6 +29,13 @@ fire={
 ]
 }
 
+[layer_names]
+
+3d_render/layer_1="world_and_targets"
+3d_render/layer_2="vfx_and_turret"
+3d_physics/layer_1="world_solid"
+3d_physics/layer_4="target_hit"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

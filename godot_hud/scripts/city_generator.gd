@@ -21,6 +21,7 @@ const NYC_WORLD_SCRIPT := preload("res://scripts/nyc_world_controller.gd")
 const PLAYER_SCRIPT := preload("res://scripts/player_controller.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const STREAM_SCRIPT := preload("res://scripts/live_stream_bridge.gd")
+const RESPAWN_MANAGER_SCRIPT := preload("res://scripts/target_respawn_manager.gd")
 const PAUSE_MENU_SCENE := preload("res://scenes/pause_menu.tscn")
 
 const PREFAB_LOFT := preload("res://scenes/prefabs/nyc_loft_room.tscn")
@@ -342,6 +343,7 @@ static func build_city_node(seed_val: int = 42, grid_size: int = 5) -> Dictionar
 	var clean_cam := Camera3D.new()
 	clean_cam.name = "CleanCamera"
 	clean_cam.current = true
+	clean_cam.cull_mask = 1
 	clean_cam.fov = 55.0
 	clean_cam.near = 0.05
 	clean_cam.far = 280.0
@@ -402,6 +404,17 @@ static func build_city_node(seed_val: int = 42, grid_size: int = 5) -> Dictionar
 	stream_node.set_script(STREAM_SCRIPT)
 	stream_node.set("scene_label", "NYC %dx%d (SEED %d)" % [grid_size, grid_size, seed_val])
 	root.add_child(stream_node)
+
+	# 11. Destructible Target Shatter & 3.0-Second Random Respawn Manager
+	var respawn_mgr := Node.new()
+	respawn_mgr.name = "TargetRespawnManager"
+	respawn_mgr.set_script(RESPAWN_MANAGER_SCRIPT)
+	respawn_mgr.set("scene_kind", "nyc")
+	respawn_mgr.set("world_targets_container_path", NodePath("../StreetTargets"))
+	respawn_mgr.set("default_target_scale_min", 1.12)
+	respawn_mgr.set("default_target_scale_max", 1.24)
+	respawn_mgr.set("min_player_respawn_dist", 1.15)
+	root.add_child(respawn_mgr)
 
 	return {
 		"root": root,

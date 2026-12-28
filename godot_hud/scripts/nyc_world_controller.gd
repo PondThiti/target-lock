@@ -40,6 +40,10 @@ func randomize_scene_props() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = city_seed * 1009 + _randomize_counter * 137
 
+	var respawn_mgr: Node = get_node_or_null("TargetRespawnManager")
+	if respawn_mgr != null and respawn_mgr.has_method("clear_pending_respawns"):
+		respawn_mgr.call("clear_pending_respawns")
+
 	# 1. Randomize targets on NYC Loft Room table & desk (guarantee all 3 classes on table).
 	var loft: Node3D = get_node_or_null("CenterBlock/NYCLoftRoom") as Node3D
 	if loft != null:
@@ -95,8 +99,11 @@ func randomize_scene_props() -> void:
 
 	# 3. Randomize walking pedestrian held items (~80% carrying targets, ~20% empty-handed).
 	for ped in get_tree().get_nodes_in_group("nyc_pedestrians"):
-		if ped.has_method("randomize_held_target"):
+		if is_ancestor_of(ped) and ped.has_method("randomize_held_target"):
 			ped.call("randomize_held_target", rng)
+
+	if respawn_mgr != null and respawn_mgr.has_method("rescan_scene_targets"):
+		respawn_mgr.call("rescan_scene_targets")
 
 
 func _instantiate_target(cls_name: String, rng: RandomNumberGenerator) -> Node3D:

@@ -92,6 +92,7 @@ func _ready() -> void:
 		_clean_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if _clean_camera != null:
 		_clean_camera.current = true
+		_clean_camera.cull_mask = 1
 
 	if _hud != null:
 		_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -261,7 +262,7 @@ func set_external_camera_override(enabled: bool) -> void:
 	if not enabled and main_camera != null:
 		main_camera.current = true
 		if _clean_camera != null:
-			_clean_camera.cull_mask = 0xFFFFFFFF
+			_clean_camera.cull_mask = 1
 		_sync_clean_camera()
 	if _pause_menu != null and _pause_menu.has_method("update_mode_label"):
 		_pause_menu.call("update_mode_label", get_camera_mode_name())
@@ -370,6 +371,7 @@ func _sync_clean_camera() -> void:
 	_clean_camera.fov = main_camera.fov
 	_clean_camera.near = main_camera.near
 	_clean_camera.far = main_camera.far
+	_clean_camera.cull_mask = 1
 
 
 func _sync_hud_state() -> void:

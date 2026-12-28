@@ -22,6 +22,7 @@ const HELD_SCALE_MAP := {
 
 var _wp_index: int = 0
 var _walk_time: float = 0.0
+var _flinch_timer: float = 0.0
 
 var _torso: Node3D
 var _head: Node3D
@@ -130,6 +131,45 @@ func _equip_held_target(cls_name: String, variant_idx: int) -> void:
 	_hand_anchor.add_child(inst)
 	_held_instance = inst
 
+	var dest: Node = inst.get_node_or_null("Destructible")
+	if dest != null:
+		dest.set("owner_kind", "npc")
+		dest.set("owner_ref", self)
+
+
+func is_empty_handed() -> bool:
+	if held_class.is_empty():
+		return true
+	if _held_instance == null or not is_instance_valid(_held_instance):
+		return true
+	var dest: Node = _held_instance.get_node_or_null("Destructible")
+	if dest != null and not bool(dest.get("is_intact")):
+		return true
+	return false
+
+
+func get_held_target() -> Node3D:
+	if is_empty_handed():
+		return null
+	return _held_instance
+
+
+func on_held_target_shattered(_dest: Node = null) -> void:
+	# Shatter ONLY the held item — pedestrian stays alive, briefly flinches, and keeps walking empty-handed!
+	held_class = ""
+	_held_instance = null
+	_flinch_timer = 0.45
+
+
+func equip_respawned_target(cls_name: String, variant_idx: int) -> Node3D:
+	_equip_held_target(cls_name, variant_idx)
+	if _held_instance != null and is_instance_valid(_held_instance):
+		var final_sc: Vector3 = _held_instance.scale
+		var dest: Node = _held_instance.get_node_or_null("Destructible")
+		if dest != null and dest.has_method("play_pop_in"):
+			dest.call("play_pop_in", final_sc, 0.20, true)
+	return _held_instance
+
 
 func randomize_held_target(rng: RandomNumberGenerator) -> void:
 	var roll: float = rng.randf()
@@ -184,7 +224,15 @@ func _process(delta: float) -> void:
 		var bob: float = sin(_walk_time * 2.0) * (0.015 if moving else 0.004)
 		_hand_anchor.position = Vector3(0.42, 1.18 + bob, 0.45)
 
+	if _flinch_timer > 0.0:
+		_flinch_timer = maxf(0.0, _flinch_timer - delta)
+
+	var flinch_ratio: float = clampf(_flinch_timer / 0.45, 0.0, 1.0)
+	var flinch_wave: float = sin(flinch_ratio * PI)
+
 	if _torso != null:
 		_torso.position.y = 0.90 + absf(sin(_walk_time)) * (0.025 if moving else 0.0)
+		_torso.rotation.x = -0.14 * flinch_wave
 	if _head != null:
 		_head.position.y = 1.48 + absf(sin(_walk_time)) * (0.025 if moving else 0.0)
+		_head.rotation.x = -0.22 * flinch_wave

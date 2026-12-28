@@ -40,6 +40,10 @@ const MIN_BASE_FOV: float = 50.0
 const MAX_BASE_FOV: float = 100.0
 const DEFAULT_BASE_FOV: float = 70.0
 
+const MIN_TARGET_RESPAWN_DELAY: float = 1.0
+const MAX_TARGET_RESPAWN_DELAY: float = 10.0
+const DEFAULT_TARGET_RESPAWN_DELAY: float = 3.0
+
 var config_path: String = SETTINGS_PATH
 var _suppress_updates: bool = false
 
@@ -106,6 +110,14 @@ var base_fov: float = DEFAULT_BASE_FOV:
 		base_fov = clamped
 		_notify_changed()
 
+var target_respawn_delay: float = DEFAULT_TARGET_RESPAWN_DELAY:
+	set(value):
+		var clamped: float = clampf(value, MIN_TARGET_RESPAWN_DELAY, MAX_TARGET_RESPAWN_DELAY)
+		if is_equal_approx(target_respawn_delay, clamped):
+			return
+		target_respawn_delay = clamped
+		_notify_changed()
+
 
 func _ready() -> void:
 	load_settings()
@@ -127,6 +139,7 @@ func _apply_defaults_silent() -> void:
 	drone_smoothness = DEFAULT_DRONE_SMOOTHNESS
 	zoom_sensitivity = DEFAULT_ZOOM_SENSITIVITY
 	base_fov = DEFAULT_BASE_FOV
+	target_respawn_delay = DEFAULT_TARGET_RESPAWN_DELAY
 
 
 func load_settings(path: String = "") -> Error:
@@ -144,6 +157,7 @@ func load_settings(path: String = "") -> Error:
 		drone_smoothness = float(cfg.get_value(SECTION, "drone_smoothness", DEFAULT_DRONE_SMOOTHNESS))
 		zoom_sensitivity = float(cfg.get_value(SECTION, "zoom_sensitivity", DEFAULT_ZOOM_SENSITIVITY))
 		base_fov = float(cfg.get_value(SECTION, "base_fov", DEFAULT_BASE_FOV))
+		target_respawn_delay = float(cfg.get_value(SECTION, "target_respawn_delay", DEFAULT_TARGET_RESPAWN_DELAY))
 	else:
 		_apply_defaults_silent()
 	_suppress_updates = false
@@ -163,6 +177,7 @@ func save_settings(path: String = "") -> Error:
 	cfg.set_value(SECTION, "drone_smoothness", drone_smoothness)
 	cfg.set_value(SECTION, "zoom_sensitivity", zoom_sensitivity)
 	cfg.set_value(SECTION, "base_fov", base_fov)
+	cfg.set_value(SECTION, "target_respawn_delay", target_respawn_delay)
 	return cfg.save(target_path)
 
 
@@ -184,4 +199,5 @@ func get_settings_dict() -> Dictionary:
 		"drone_smoothness": drone_smoothness,
 		"zoom_sensitivity": zoom_sensitivity,
 		"base_fov": base_fov,
+		"target_respawn_delay": target_respawn_delay,
 	}

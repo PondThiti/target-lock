@@ -23,6 +23,8 @@ signal closed
 @onready var zoom_sensitivity_value: Label = $CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/ZoomSensRow/ZoomSensitivityValue
 @onready var base_fov_slider: HSlider = $CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/BaseFovRow/BaseFovSlider
 @onready var base_fov_value: Label = $CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/BaseFovRow/BaseFovValue
+@onready var target_respawn_delay_slider: HSlider = $CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/RespawnDelayRow/TargetRespawnDelaySlider
+@onready var target_respawn_delay_value: Label = $CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/RespawnDelayRow/TargetRespawnDelayValue
 
 @onready var reset_defaults_button: Button = $CenterWrap/SettingsCard/RootVBox/FooterRow/ResetDefaultsButton
 @onready var save_back_button: Button = $CenterWrap/SettingsCard/RootVBox/FooterRow/SaveBackButton
@@ -75,6 +77,8 @@ func _connect_controls() -> void:
 		zoom_sensitivity_slider.value_changed.connect(_on_zoom_sensitivity_changed)
 	if base_fov_slider != null:
 		base_fov_slider.value_changed.connect(_on_base_fov_changed)
+	if target_respawn_delay_slider != null:
+		target_respawn_delay_slider.value_changed.connect(_on_target_respawn_delay_changed)
 	if reset_defaults_button != null:
 		reset_defaults_button.pressed.connect(_on_reset_defaults_pressed)
 	if save_back_button != null:
@@ -109,6 +113,7 @@ func sync_from_settings() -> void:
 	var drone_sm: float = float(sm.get("drone_smoothness")) if sm != null else 6.0
 	var zoom_sens: float = float(sm.get("zoom_sensitivity")) if sm != null else 4.0
 	var fov_val: float = float(sm.get("base_fov")) if sm != null else 70.0
+	var respawn_val: float = float(sm.get("target_respawn_delay")) if sm != null else 3.0
 
 	_syncing_ui = true
 	if mouse_sensitivity_slider != null:
@@ -127,9 +132,11 @@ func sync_from_settings() -> void:
 		zoom_sensitivity_slider.set_value_no_signal(zoom_sens)
 	if base_fov_slider != null:
 		base_fov_slider.set_value_no_signal(fov_val)
+	if target_respawn_delay_slider != null:
+		target_respawn_delay_slider.set_value_no_signal(respawn_val)
 	_syncing_ui = false
 
-	_update_value_labels(m_sens, inv_y, walk_spd, sprint_mul, drone_spd, drone_sm, zoom_sens, fov_val)
+	_update_value_labels(m_sens, inv_y, walk_spd, sprint_mul, drone_spd, drone_sm, zoom_sens, fov_val, respawn_val)
 
 
 func _update_value_labels(
@@ -140,7 +147,8 @@ func _update_value_labels(
 	drone_spd: float,
 	drone_sm: float,
 	zoom_sens: float,
-	fov_val: float
+	fov_val: float,
+	respawn_val: float = 3.0
 ) -> void:
 	if mouse_sensitivity_value != null:
 		mouse_sensitivity_value.text = "%.2f" % m_sens
@@ -158,6 +166,8 @@ func _update_value_labels(
 		zoom_sensitivity_value.text = "%.1f°" % zoom_sens
 	if base_fov_value != null:
 		base_fov_value.text = "%.0f°" % fov_val
+	if target_respawn_delay_value != null:
+		target_respawn_delay_value.text = "%.1f s" % respawn_val
 
 
 func _on_mouse_sensitivity_changed(val: float) -> void:
@@ -238,6 +248,16 @@ func _on_base_fov_changed(val: float) -> void:
 	var sm: Node = _get_settings_manager()
 	if sm != null:
 		sm.set("base_fov", val)
+
+
+func _on_target_respawn_delay_changed(val: float) -> void:
+	if target_respawn_delay_value != null:
+		target_respawn_delay_value.text = "%.1f s" % val
+	if _syncing_ui:
+		return
+	var sm: Node = _get_settings_manager()
+	if sm != null:
+		sm.set("target_respawn_delay", val)
 
 
 func _on_reset_defaults_pressed() -> void:

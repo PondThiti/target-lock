@@ -329,6 +329,33 @@ theme_override_font_sizes/font_size = 14
 text = "70°"
 horizontal_alignment = 2
 
+[node name="RespawnDelayRow" type="HBoxContainer" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/RespawnDelayRow"]
+custom_minimum_size = Vector2(275, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ดีเลย์เป้าหมายเกิดใหม่ (Respawn Delay)"
+
+[node name="TargetRespawnDelaySlider" type="HSlider" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/RespawnDelayRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 1.0
+max_value = 10.0
+step = 0.5
+value = 3.0
+
+[node name="TargetRespawnDelayValue" type="Label" parent="CenterWrap/SettingsCard/RootVBox/ScrollArea/SectionsVBox/DroneSection/VBox/RespawnDelayRow"]
+custom_minimum_size = Vector2(82, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "3.0 s"
+horizontal_alignment = 2
+
 [node name="HSeparatorBottom" type="HSeparator" parent="CenterWrap/SettingsCard/RootVBox"]
 layout_mode = 2
 

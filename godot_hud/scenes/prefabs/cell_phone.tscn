@@ -1,10 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/cell_phone.glb" id="1_glb"]
 [ext_resource type="Script" path="res://scripts/target_prop.gd" id="2_script"]
+[ext_resource type="Script" path="res://scripts/target_destructible.gd" id="3_destructible"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_phone"]
-size = Vector3(0.086, 0.172, 0.024)
+size = Vector3(0.098, 0.185, 0.045)
 
 [node name="CellPhone" type="Node3D"]
 script = ExtResource("2_script")
@@ -13,7 +14,12 @@ target_class = "cell phone"
 [node name="Model" parent="." instance=ExtResource("1_glb")]
 
 [node name="StaticBody3D" type="StaticBody3D" parent="."]
+collision_layer = 8
+collision_mask = 0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.086, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.092, 0)
 shape = SubResource("BoxShape3D_phone")
+
+[node name="Destructible" type="Node" parent="."]
+script = ExtResource("3_destructible")

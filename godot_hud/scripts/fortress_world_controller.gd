@@ -142,7 +142,12 @@ func randomize_scene_props() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = fortress_seed * 1009 + _randomize_counter * 173
 
-	# 1. Randomize static range pedestals & crate targets (guarantee all 3 classes in near lane!)
+	var respawn_mgr: Node = get_node_or_null("TargetRespawnManager")
+	if respawn_mgr != null and respawn_mgr.has_method("clear_pending_respawns"):
+		respawn_mgr.call("clear_pending_respawns")
+
+	# 1. Randomize static range pedestals & crate targets (guarantee all 3 classes in near lane,
+	# keeping reserve slots unoccupied so shattered targets relocate dynamically!).
 	var targets_root: Node = get_node_or_null("RangeTargets")
 	if targets_root != null:
 		for c in targets_root.get_children():
@@ -153,7 +158,9 @@ func randomize_scene_props() -> void:
 		var idx: int = 0
 		for marker in get_tree().get_nodes_in_group("fortress_target_spawns"):
 			var m3d: Node3D = marker as Node3D
-			if m3d == null:
+			if m3d == null or not is_ancestor_of(m3d):
+				continue
+			if m3d.name.begins_with("ReserveSpawn_"):
 				continue
 			var cls_name: String = classes[idx % 3] if idx < 6 else classes[rng.randi() % 3]
 			idx += 1
@@ -167,13 +174,16 @@ func randomize_scene_props() -> void:
 
 	# 2. Randomize moving rail targets
 	for rail in get_tree().get_nodes_in_group("moving_target_rails"):
-		if rail.has_method("randomize_target"):
+		if is_ancestor_of(rail) and rail.has_method("randomize_target"):
 			rail.call("randomize_target", rng)
 
 	# 3. Randomize patrolling personnel held items
 	for ped in get_tree().get_nodes_in_group("nyc_pedestrians"):
-		if ped.has_method("randomize_held_target"):
+		if is_ancestor_of(ped) and ped.has_method("randomize_held_target"):
 			ped.call("randomize_held_target", rng)
+
+	if respawn_mgr != null and respawn_mgr.has_method("rescan_scene_targets"):
+		respawn_mgr.call("rescan_scene_targets")
 
 
 func _instantiate_target(cls_name: String, rng: RandomNumberGenerator) -> Node3D:
