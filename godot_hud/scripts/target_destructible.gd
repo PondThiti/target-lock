@@ -83,6 +83,8 @@ func _enforce_intact_visual_layer() -> void:
 
 
 func _set_visual_layer_recursive(node: Node, layer_mask: int) -> void:
+	if node.name == "ThrusterVFX" or node.has_meta("vfx_only_layer") or node.is_in_group("vfx_only_layer"):
+		return
 	if node is VisualInstance3D:
 		(node as VisualInstance3D).layers = layer_mask
 	for child in node.get_children():
@@ -101,6 +103,10 @@ func get_world_center() -> Vector3:
 			y_off = 0.065
 		"cell phone":
 			y_off = 0.09
+		"drone":
+			y_off = 0.02
+		"missile":
+			y_off = 0.0
 	return target_root.global_position + Vector3(0.0, y_off, 0.0)
 
 
@@ -188,7 +194,13 @@ func shatter(hit_position: Vector3 = Vector3.ZERO, hit_direction: Vector3 = Vect
 		if origin == Vector3.ZERO:
 			origin = get_world_center()
 		floor_y = target_root.global_position.y
+		if target_class == "drone" or target_class == "missile":
+			floor_y = 0.0
 		scale_mult = maxf(target_root.scale.x, 0.85)
+		if target_class == "drone":
+			scale_mult = maxf(scale_mult * 1.45, 1.45)
+		elif target_class == "missile":
+			scale_mult = maxf(scale_mult * 1.85, 1.85)
 		# Immediately hide intact mesh & disable collision so YOLO26 drops the target
 		# on the exact frame of shatter and the target cannot be double-hit.
 		target_root.visible = false
@@ -208,13 +220,16 @@ func shatter(hit_position: Vector3 = Vector3.ZERO, hit_direction: Vector3 = Vect
 
 	shattered.emit(self, target_class, origin, hit_direction)
 
-	# Notify owning NPC or moving rail directly if applicable.
+	# Notify owning NPC, moving rail, or aerial threat manager directly if applicable.
 	if owner_kind == "npc" and owner_ref != null and is_instance_valid(owner_ref):
 		if owner_ref.has_method("on_held_target_shattered"):
 			owner_ref.call("on_held_target_shattered", self)
 	elif owner_kind == "rail" and owner_ref != null and is_instance_valid(owner_ref):
 		if owner_ref.has_method("on_rail_target_shattered"):
 			owner_ref.call("on_rail_target_shattered", self)
+	elif owner_kind == "aerial" and owner_ref != null and is_instance_valid(owner_ref):
+		if owner_ref.has_method("on_aerial_target_shattered"):
+			owner_ref.call("on_aerial_target_shattered", self)
 
 	# Notify scene TargetRespawnManager (even for dynamically spawned targets).
 	var tree: SceneTree = get_tree()

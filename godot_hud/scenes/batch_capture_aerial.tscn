@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/batch_capture_aerial.gd" id="1_capture"]
+
+[node name="BatchCaptureAerial" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_capture")
+
+[node name="CleanViewport" type="SubViewport" parent="."]
+own_world_3d = true
+handle_input_locally = false
+size = Vector2i(640, 360)
+render_target_update_mode = 4
+
+[node name="CaptureRig" type="Node3D" parent="CleanViewport"]
+
+[node name="CaptureCamera" type="Camera3D" parent="CleanViewport/CaptureRig"]
+cull_mask = 1
+current = true
+fov = 56.0
+near = 0.08
+far = 260.0
+
+[node name="WorldHolder" type="Node3D" parent="CleanViewport"]
+
+[node name="AerialHolder" type="Node3D" parent="CleanViewport"]
+
+[node name="PreviewRect" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OverlayPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -84.0
+offset_right = -20.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="OverlayPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="OverlayPanel/Margin"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="OverlayPanel/Margin/VBox"]
+layout_mode = 2
+text = "Preparing aerial dataset capture (200 clean 640x360 frames)..."
+
+[node name="ProgressBar" type="ProgressBar" parent="OverlayPanel/Margin/VBox"]
+layout_mode = 2
+max_value = 200.0

@@ -118,6 +118,15 @@ func clear_pending_respawns() -> void:
 	_sync_hud_indicator()
 
 
+func clear_pending_aerial_respawns() -> void:
+	var kept: Array[Dictionary] = []
+	for entry in _pending_respawns:
+		if String(entry.get("source_kind", "")) != "aerial":
+			kept.append(entry)
+	_pending_respawns = kept
+	_sync_hud_indicator()
+
+
 func rescan_scene_targets() -> void:
 	_slots.clear()
 	var scene_root: Node = get_parent()
@@ -465,6 +474,7 @@ func on_target_shattered(
 		"prev_slot_id": prev_slot_id,
 		"prev_npc": owner_ref if source_kind == "npc" else null,
 		"prev_rail": owner_ref if source_kind == "rail" else null,
+		"prev_aerial": owner_ref if source_kind == "aerial" else null,
 		"prev_class": cls_name,
 	})
 
@@ -503,6 +513,13 @@ func _execute_respawn(entry: Dictionary) -> void:
 		else:
 			spawned = _respawn_into_world_slot(new_cls, new_variant, -1)
 			actual_kind = "world"
+	elif source_kind == "aerial":
+		var prev_aerial: Node = entry.get("prev_aerial", null)
+		if prev_aerial != null and is_instance_valid(prev_aerial) and prev_aerial.has_method("respawn_aerial_threat"):
+			spawned = prev_aerial.call("respawn_aerial_threat", int(entry.get("prev_slot_id", -1))) as Node3D
+			if spawned != null:
+				actual_kind = "aerial"
+				new_cls = String(spawned.get("target_class"))
 	else:
 		var prev_slot_id: int = int(entry.get("prev_slot_id", -1))
 		spawned = _respawn_into_world_slot(new_cls, new_variant, prev_slot_id)

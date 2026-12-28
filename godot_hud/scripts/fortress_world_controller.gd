@@ -21,6 +21,7 @@ const PHONE_SCENE := preload("res://scenes/prefabs/cell_phone.tscn")
 @onready var player: CharacterBody3D = $Player
 @onready var hud: Control = $HUDLayer/MainHUD
 @onready var pause_menu: Control = $HUDLayer/PauseMenu
+@onready var aerial_manager: Node3D = get_node_or_null("AerialThreatManager") as Node3D
 
 var _in_turret_seat: bool = true
 var _randomize_counter: int = 0
@@ -28,6 +29,7 @@ var _randomize_counter: int = 0
 
 func _ready() -> void:
 	_enter_turret_seat()
+	_refresh_aerial_status()
 
 
 func _process(_delta: float) -> void:
@@ -36,6 +38,7 @@ func _process(_delta: float) -> void:
 		var captured: bool = bool(player.call("is_mouse_captured")) if player.has_method("is_mouse_captured") else true
 		if auto_turret.has_method("set_control_state"):
 			auto_turret.call("set_control_state", paused, captured)
+	_refresh_aerial_status()
 
 
 func _input(event: InputEvent) -> void:
@@ -69,6 +72,26 @@ func _input(event: InputEvent) -> void:
 			var vp_c: Viewport = get_viewport()
 			if vp_c != null:
 				vp_c.set_input_as_handled()
+		KEY_M:
+			if aerial_manager != null and aerial_manager.has_method("toggle_enabled"):
+				aerial_manager.call("toggle_enabled")
+				_refresh_aerial_status()
+			var vp_m: Viewport = get_viewport()
+			if vp_m != null:
+				vp_m.set_input_as_handled()
+
+
+func _refresh_aerial_status() -> void:
+	if hud == null or aerial_manager == null:
+		return
+	var enabled: bool = bool(aerial_manager.call("is_enabled")) if aerial_manager.has_method("is_enabled") else false
+	if enabled:
+		var active_cnt: int = int(aerial_manager.call("get_active_threat_count")) if aerial_manager.has_method("get_active_threat_count") else 0
+		hud.set("aerial_status_text", "AERIAL THREATS [M]: ON (%d ACTIVE)" % active_cnt)
+		hud.set("aerial_status_color", Color(1.0, 0.72, 0.16, 0.96))
+	else:
+		hud.set("aerial_status_text", "AERIAL THREATS [M]: OFF")
+		hud.set("aerial_status_color", Color(0.55, 0.74, 0.84, 0.78))
 
 
 func is_in_turret_seat() -> bool:
@@ -181,6 +204,10 @@ func randomize_scene_props() -> void:
 	for ped in get_tree().get_nodes_in_group("nyc_pedestrians"):
 		if is_ancestor_of(ped) and ped.has_method("randomize_held_target"):
 			ped.call("randomize_held_target", rng)
+
+	# 4. Re-randomize aerial threats if toggled ON
+	if aerial_manager != null and aerial_manager.has_method("randomize_active_threats"):
+		aerial_manager.call("randomize_active_threats")
 
 	if respawn_mgr != null and respawn_mgr.has_method("rescan_scene_targets"):
 		respawn_mgr.call("rescan_scene_targets")

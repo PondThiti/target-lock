@@ -1,0 +1,74 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/aerial/missile.glb" id="1_glb"]
+[ext_resource type="Script" path="res://scripts/aerial_target.gd" id="2_script"]
+[ext_resource type="Script" path="res://scripts/target_destructible.gd" id="3_destructible"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_missile"]
+size = Vector3(0.58, 0.58, 2.08)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_flame_outer"]
+top_radius = 0.075
+bottom_radius = 0.004
+height = 0.62
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flame_outer"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.48, 0.1, 0.72)
+emission_enabled = true
+emission = Color(1, 0.42, 0.06, 1)
+emission_energy_multiplier = 2.6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_flame_inner"]
+top_radius = 0.042
+bottom_radius = 0.002
+height = 0.36
+radial_segments = 10
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flame_inner"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.94, 0.64, 0.9)
+emission_enabled = true
+emission = Color(1, 0.9, 0.45, 1)
+emission_energy_multiplier = 3.4
+
+[node name="Missile" type="Node3D"]
+script = ExtResource("2_script")
+target_class = "missile"
+spin_rotors = false
+enable_thruster_vfx = true
+
+[node name="Model" parent="." instance=ExtResource("1_glb")]
+
+[node name="ThrusterVFX" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.01)
+
+[node name="FlameOuter" type="MeshInstance3D" parent="ThrusterVFX"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.31)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_flame_outer")
+surface_material_override/0 = SubResource("StandardMaterial3D_flame_outer")
+
+[node name="FlameInner" type="MeshInstance3D" parent="ThrusterVFX"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0.18)
+layers = 2
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_flame_inner")
+surface_material_override/0 = SubResource("StandardMaterial3D_flame_inner")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.02)
+shape = SubResource("BoxShape3D_missile")
+
+[node name="Destructible" type="Node" parent="."]
+script = ExtResource("3_destructible")

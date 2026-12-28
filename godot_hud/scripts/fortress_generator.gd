@@ -18,6 +18,7 @@ const PLAYER_SCRIPT := preload("res://scripts/player_controller.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const STREAM_SCRIPT := preload("res://scripts/live_stream_bridge.gd")
 const RESPAWN_MANAGER_SCRIPT := preload("res://scripts/target_respawn_manager.gd")
+const AERIAL_MANAGER_SCRIPT := preload("res://scripts/aerial_threat_manager.gd")
 const PAUSE_MENU_SCENE := preload("res://scenes/pause_menu.tscn")
 
 const PREFAB_TURRET := preload("res://scenes/prefabs/fortress/auto_turret.tscn")
@@ -202,7 +203,7 @@ static func build_fortress_node(seed_val: int = 2026) -> Dictionary:
 	stream_bridge.name = "LiveStreamBridge"
 	stream_bridge.set_script(STREAM_SCRIPT)
 	stream_bridge.set("scene_label", "FORTRESS DEFENSE")
-	stream_bridge.set("controls_hint", "[T]AUTO/MAN [F]AUTOFIRE [C]CLASS [V]VIEW [1]TURRET [2]FPS [3]DRONE [R]RANDOM [ESC]MENU")
+	stream_bridge.set("controls_hint", "[T]AUTO/MAN [F]AUTOFIRE [C]CLASS [M]AERIAL [V]VIEW [1]TURRET [2]FPS [3]DRONE [R]RANDOM [ESC]MENU")
 	root.add_child(stream_bridge)
 
 	# 11. Destructible Target Shatter & 3.0-Second Random Respawn Manager
@@ -215,6 +216,14 @@ static func build_fortress_node(seed_val: int = 2026) -> Dictionary:
 	respawn_mgr.set("default_target_scale_max", 1.62)
 	respawn_mgr.set("min_player_respawn_dist", 1.25)
 	root.add_child(respawn_mgr)
+
+	# 12. Optional Aerial Threats Manager (toggled via [M], default OFF)
+	var aerial_mgr := Node3D.new()
+	aerial_mgr.name = "AerialThreatManager"
+	aerial_mgr.set_script(AERIAL_MANAGER_SCRIPT)
+	aerial_mgr.set("aerial_threats_enabled", false)
+	aerial_mgr.set("threat_seed", seed_val + 2180)
+	root.add_child(aerial_mgr)
 
 	var stats := {
 		"walls": int(perim_counts["walls"]),

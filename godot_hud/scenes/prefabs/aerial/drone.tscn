@@ -1,0 +1,28 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/aerial/drone.glb" id="1_glb"]
+[ext_resource type="Script" path="res://scripts/aerial_target.gd" id="2_script"]
+[ext_resource type="Script" path="res://scripts/target_destructible.gd" id="3_destructible"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_drone"]
+size = Vector3(0.64, 0.24, 0.64)
+
+[node name="Drone" type="Node3D"]
+script = ExtResource("2_script")
+target_class = "drone"
+spin_rotors = true
+rotor_speed_rad = 34.0
+enable_thruster_vfx = false
+
+[node name="Model" parent="." instance=ExtResource("1_glb")]
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+shape = SubResource("BoxShape3D_drone")
+
+[node name="Destructible" type="Node" parent="."]
+script = ExtResource("3_destructible")

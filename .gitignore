@@ -10,6 +10,7 @@ venv/
 # Datasets and model artifacts (never commit raw data or weights)
 dataset/raw/*
 !dataset/raw/.gitkeep
+dataset/raw_aerial/
 dataset/splits/
 dataset/images/
 dataset/labels/

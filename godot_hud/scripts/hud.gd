@@ -36,6 +36,8 @@ const COLOR_TEXT_MUTED := Color(0.55, 0.74, 0.84, 0.85)
 var status_banner: String = ""
 var turret_status_text: String = ""
 var turret_status_color: Color = COLOR_CYAN
+var aerial_status_text: String = ""
+var aerial_status_color: Color = COLOR_TEXT_MUTED
 var mouse_captured: bool = true
 var input_blocked: bool = false
 var camera_mode_label: String = "FPS"
@@ -590,6 +592,25 @@ func _draw_status_panels(vp: Vector2, font: Font) -> void:
 			-1,
 			13,
 			turret_status_color
+		)
+		top_pill_y += 28.0
+
+	# Optional Aerial Threats toggle badge (shown in Fortress HUD overlay only).
+	if not aerial_status_text.is_empty():
+		var ae_w: float = font.get_string_size(aerial_status_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var ae_pill_w: float = ae_w + 22.0
+		var ae_pill_h: float = 22.0
+		var ae_rect := Rect2((vp.x - ae_pill_w) * 0.5, top_pill_y, ae_pill_w, ae_pill_h)
+		draw_rect(ae_rect, COLOR_PANEL_BG, true)
+		draw_rect(ae_rect, aerial_status_color, false, 1.2)
+		draw_string(
+			font,
+			Vector2((vp.x - ae_w) * 0.5, top_pill_y + 15.0),
+			aerial_status_text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			12,
+			aerial_status_color
 		)
 
 	# Bottom hint bar.

@@ -370,6 +370,20 @@ func _palette_for_target(target_class: String, color_variant: int) -> Array[Dict
 				{"color": sc, "roughness": 0.10, "metallic": 0.20, "emissive": true},
 				{"color": Color(0.32, 0.36, 0.44, 0.96), "roughness": 0.25, "metallic": 0.78},
 			]
+		"drone":
+			return [
+				{"color": Color(0.14, 0.16, 0.20, 0.98), "roughness": 0.40, "metallic": 0.30},
+				{"color": Color(0.98, 0.76, 0.08, 0.98), "roughness": 0.32, "metallic": 0.08},
+				{"color": Color(0.96, 0.44, 0.08, 0.96), "roughness": 0.28, "metallic": 0.15, "emissive": true},
+				{"color": Color(0.62, 0.68, 0.74, 0.96), "roughness": 0.25, "metallic": 0.80},
+			]
+		"missile":
+			return [
+				{"color": Color(0.84, 0.86, 0.88, 0.98), "roughness": 0.38, "metallic": 0.30},
+				{"color": Color(0.88, 0.20, 0.12, 0.98), "roughness": 0.34, "metallic": 0.18},
+				{"color": Color(0.22, 0.25, 0.29, 0.98), "roughness": 0.42, "metallic": 0.55},
+				{"color": Color(1.00, 0.64, 0.12, 0.95), "roughness": 0.20, "metallic": 0.10, "emissive": true},
+			]
 		_:
 			return [
 				{"color": Color(0.85, 0.88, 0.92, 0.95), "roughness": 0.35, "metallic": 0.1},
