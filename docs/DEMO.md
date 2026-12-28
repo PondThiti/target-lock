@@ -18,12 +18,17 @@ Rebuild the standalone x64 launcher and Desktop shortcut (`Target-Lock Demo.lnk`
 ```powershell
 .\scripts\build_launcher.ps1 -CreateDesktopShortcut
 ```
-- **Interactive Live Launch**: Double-click `TargetLockDemo.exe` (or Desktop shortcut `Target-Lock Demo.lnk`). It auto-discovers `torch_env`, CUDA RTX 4050, `best.pt`, `Godot_v4.7.2-stable_win64.exe`, and the ESP32 COM port (prompting if locked by Arduino Serial Monitor or falling back cleanly to `--mock-serial`), starts `bridge.main` before launching and focusing the Godot 4 HUD, and tears down the entire process tree cleanly when you close Godot or click **Stop All**.
+- **Interactive Live Launch**: Double-click `TargetLockDemo.exe` (or Desktop shortcut `Target-Lock Demo.lnk`). It auto-discovers `torch_env`, CUDA RTX 4050, `best.pt`, `Godot_v4.7.2-stable_win64.exe`, and the ESP32 COM port (prompting if locked by Arduino Serial Monitor or falling back cleanly to `--mock-serial`), starts `bridge.main` before launching and focusing the Godot 4 pre-game **Main Menu** (`main_menu.tscn`), and tears down the entire process tree cleanly when you close Godot or click **Stop All**.
+- **Pre-Game Main Menu & Playable Modes**:
+  - **เข้าเมือง New York (`nyc_city.tscn`)**: Asset-backed Manhattan 5x5 city (`.glb` + `.png` + `.tscn` prefabs) with enterable NYC Loft Room, sidewalk cafés, cruising yellow taxis, and 28 articulated walking pedestrians holding `bottle`/`cup`/`cell phone` (~20% empty-handed hard negatives).
+  - **สร้างเมืองใหม่ (`Generate City & Play`)**: Choose Seed + Grid Size (`3x3` / `5x5` / `7x7`) to build and save a fresh NYC `.tscn` from real Prefabs and enter immediately.
+  - **ห้องทดลอง (`test_lab.tscn`)**: Controlled `envA` / `envB` / `envC` room (`1`/`2`/`3`) for repeatable benchmark & ESP32 verification.
+  - **Controls (True Mouse-Look, Zero Right-Click)**: Move mouse directly to aim, `WASD` move, `Shift` sprint/boost, `Space` jump (FPS) / ascend (Drone), `V` toggle FPS/Drone (`E`/`Q` up/down, mouse wheel FOV zoom `35°–75°`), `Left-Click` fire `HIT` (or recapture mouse when unlocked), `R` randomize props & NPCs, `1/2/3` teleport presets, `Esc` Pause Menu (`Resume`, `Randomize`, `FPS/Drone`, `Main Menu`, `Quit`).
 - **Automated Self-Test (No ESP32 Required)**:
 ```powershell
 .\TargetLockDemo.exe --no-serial --self-test
 ```
-Verifies `best.pt` load, TCP `:5007` + UDP `:5005/:5006`, live Godot 4 connection, clean teardown, and writes `launcher_selftest.log` (exits `0` in ~8–15 s).
+Launches Godot with `--auto-play` (Main Menu -> `nyc_city.tscn`), verifies `best.pt` load, TCP `:5007` + UDP `:5005/:5006`, live Godot 4 connection, clean teardown, and writes `launcher_selftest.log` (exits `0` in ~9–15 s).
 
 ### Option B — Manual CLI Run Order
 Always start receivers before senders so zero startup packets are lost:

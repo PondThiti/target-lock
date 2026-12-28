@@ -1,75 +1,62 @@
-# YOLO26 Sci-Fi HUD & Clean Capture Pipeline (Godot 4)
+# YOLO26 Sci-Fi HUD, Asset-Backed NYC Map & Clean Capture Pipeline (Godot 4)
 
-Real-time sci-fi tactical HUD + procedural 3D clean-camera capture & live streaming module for Godot 4.
+Real-time sci-fi tactical HUD + pre-game Main Menu + asset-backed New York City 3D map (`.glb` + `.png` + `.tscn` prefabs) + City Generator + Test Lab + clean `640x360` dataset/live-stream pipeline for Godot 4.
 
 ## Requirements
 
-- Godot **4.2+** (uses `GL Compatibility` renderer for broad GPU/laptop compatibility).
+- Godot **4.2+** (tested on Godot **4.7.2**, `GL Compatibility` renderer).
 
 ## Clean Viewport Architecture (Zero HUD Contamination)
 
-`scenes/main.tscn` isolates the 3D world inside `CleanViewport` (`SubViewport`, `640x360`, 16:9) as a sibling behind `MainHUD` (`Control`). Both dataset capture (`F9`/`F10` and `batch_capture.tscn`) and live TCP streaming to Python (`127.0.0.1:5007`) read strictly from `CleanViewport.get_texture().get_image()`, guaranteeing **zero** HUD reticles, crosshairs, boxes, or text in captured or inferred frames.
+- **Main Menu (`scenes/main_menu.tscn`, default `run/main_scene`)**: Tactical dark UI with Thai/English controls:
+  - **เข้าเมือง New York (`scenes/nyc_city.tscn`)** — Baked editable Manhattan 5x5 city built from real Prefab `.tscn` instances (`assets/models/*.glb`, `assets/textures/*.png`).
+  - **สร้างเมืองใหม่ (`Generate City & Play`)** — Choose Seed & Grid Size (`Compact 3x3`, `Standard 5x5`, `Large 7x7`) to generate and save a real `.tscn` via `scripts/city_generator.gd`.
+  - **ห้องทดลอง (`scenes/test_lab.tscn`)** — Controlled `envA` / `envB` / `envC` room with shared FPS/Drone true mouse-look.
+  - **ออกจากโปรแกรม (Quit)** — Clean exit.
+- **Strictly Clean YOLO26 Feed (`640x360`)**: Both `nyc_city.tscn` and `test_lab.tscn` maintain a dedicated `CleanFeedViewport` (`SubViewport`, `640x360`, shared `World3D`, zero `CanvasLayer`/HUD/menu nodes) synced every frame to `Player/CameraPivot/MainCamera` and streamed over TCP `127.0.0.1:5007` via `scripts/live_stream_bridge.gd`. `scenes/main.tscn` and `scenes/batch_capture.tscn` remain intact for dataset capture and `headless_smoke.gd`.
 
 ## Open & Run
 
 1. Open Godot 4 Project Manager -> **Import** -> select `godot_hud/project.godot`.
-2. Press **F5** (or run from CLI):
+2. Press **F5** (or run `godot --path godot_hud`) to open `res://scenes/main_menu.tscn`.
+3. Re-generate assets or re-bake the default Manhattan 5x5 scene anytime:
    ```powershell
-   godot --path godot_hud
+   python scripts/generate_assets.py
+   godot --headless --path godot_hud --import
+   godot --headless --path godot_hud --script res://scripts/bake_nyc_city.gd -- --seed 42 --size 5
    ```
-3. Default window size is `1280x720`, main scene is `res://scenes/main.tscn`.
 
-## Batch Randomized Clean Dataset Export (200–500 `.jpg` -> `dataset/raw/`)
-
-Run in normal GPU windowed mode (**do NOT pass `--headless`**, because Godot's dummy renderer cannot read 3D viewport textures):
+## Batch Randomized Clean Dataset Export (`dataset/raw/`)
 
 ```powershell
 godot --path godot_hud res://scenes/batch_capture.tscn -- --count 300 --seed 42 --sessions-per-env 4 --empty-ratio 0.08
 ```
 
-- Exports 300 clean `640x360` `.jpg` images across 12 sessions (`envA_s01`..`envC_s04`), including ~8% empty hard-negative backgrounds, directly into `dataset/raw/` (raw `.jpg` only — label manually in Label Studio).
-
-## Interactive Controls (`scenes/main.tscn`)
+## Interactive Controls (`nyc_city.tscn` & `test_lab.tscn`)
 
 | Action | Input | Behavior |
 |---|---|---|
-| Aim / Look | Move Mouse (no Right-Click needed) or Arrow keys | True mouse-look in both `FPS` and `DRONE` modes; auto-captures mouse on startup and focus-in. |
-| Lock / Unlock Mouse | `Esc` or `Tab` / `Left Click` while unlocked | `Esc`/`Tab` toggles `MOUSE_MODE_VISIBLE` <-> `MOUSE_MODE_CAPTURED`; Left-Click while unlocked recaptures cursor without firing. |
-| Toggle Camera Mode | `V` | Toggles `FPS` (grounded horizontal `WASD`) <-> `DRONE` (`WASD` 3D flight + `Space`/`E` up + `Ctrl`/`Q` down). |
-| Move / Reset Camera | `WASD` (+ `Space`/`E` up, `Ctrl`/`Q` down in `DRONE`), `R` reset | Moves the 3D `CleanViewport` camera smoothly (`640x360` clean stream stays 100% synced). |
-| Fire | `Left Click` (while mouse captured), `Space` (`FPS` mode), or `Enter` | While **LOCKED**: `combo += 1`, `score += 100 * combo`, hit FX, sends `hit`. While **NOT LOCKED**: resets `combo = 0`. |
-| Cycle Environment | `F6` | Cycles `envA` -> `envB` -> `envC`. |
-| Next Session | `F7` | Advances `s01` -> `s02` -> ... with new lighting/palette/clutter. |
-| Randomize Targets | `F8` (`Shift+F8` empty BG) | Spawns varied `bottle`/`cup`/`cell phone` layouts (or empty hard negative). |
-| Single Clean Shot | `F9` | Saves one clean `.jpg` directly to `dataset/raw/<env>_s<NN>_<####>.jpg`. |
-| Auto Timed Capture | `F10` | Toggles timed capture every `0.5 s` into `dataset/raw/`. |
-| Toggle Live Stream | `F11` | Toggles local TCP JPEG stream (`127.0.0.1:5007`) for `bridge/main.py --source godot`. |
+| Aim / Look | Move Mouse (no Right-Click needed) or Arrow keys | True captured mouse-look in both `FPS` and `DRONE` modes; auto-captures on entry & focus-in. |
+| Pause / Unlock | `Esc` (Pause Menu), `Tab` (quick cursor unlock), `Left-Click` (recapture) | `Esc` opens real Pause Menu (`Resume`, `Randomize`, `FPS/Drone`, `Main Menu`, `Quit`). Left-Click while unlocked recaptures without firing. |
+| Toggle FPS / Drone | `V` | `FPS`: grounded `CharacterBody3D` (`WASD`, `Shift` sprint, `Space` jump). `DRONE`: 6-DOF flight (`WASD`, `Space`/`E` up, `Ctrl`/`Q` down, `Shift` boost, mouse wheel FOV zoom `35°–75°`). |
+| Fire `HIT` | `Left Click` (while captured) or `Enter` | While **LOCKED** (`conf >= 0.6` for `1.0 s`): `combo += 1`, `score += 100 * combo`, sends UDP `hit`. |
+| Teleport / Switch Env | `1`, `2`, `3` | NYC: `1` Loft Room, `2` Manhattan Sidewalk, `3` Low Drone Overlook. Test Lab: `1` `envA`, `2` `envB`, `3` `envC`. |
+| Randomize Props & NPCs | `R` | Randomizes loft/café target props and pedestrian held targets (`bottle`, `cup`, `cell phone`, ~20% empty). |
+| Toggle Stream | `F11` | Toggles local TCP JPEG stream (`127.0.0.1:5007`) to `bridge.main --source godot`. |
 
-## Network Contract
-
-| Direction | Transport & Address | Payload |
-|---|---|---|
-| Godot -> Python (optional live source) | TCP `127.0.0.1:5007` | `[4-byte uint32 BE length][JPEG bytes]` from `CleanViewport` |
-| Python -> Godot | UDP `127.0.0.1:5005` | `{"v":1,"frame":0,"ts":0.0,"detections":[{"cls":"cup","conf":0.85,"x":0.5,"y":0.5,"w":0.2,"h":0.3}]}` |
-| Godot -> Python | UDP `127.0.0.1:5006` | `{"v":1,"event":"lock\|hit\|idle","cls":"cup"}` |
-
-## Headless Smoke Test
-
-Verifies `HudLogic`, `CaptureLogic` (ASCII/session filenames, path resolution, 5–10% empty-frame batch plan), and clean loading of `world_scene.tscn`, `main.tscn`, and `batch_capture.tscn`:
+## Headless Verification
 
 ```powershell
+godot --headless --path godot_hud --script res://scripts/verify_all_scenes.gd
 godot --headless --path godot_hud --script res://scripts/headless_smoke.gd
 ```
 
-Expected output: `PASS` with exit code `0`.
+Expected outputs: `VERIFY_ALL_SCENES_PASS` and `PASS` (exit code `0`).
 
-## Files
+## Key Files
 
-- `project.godot` — Godot 4.2+ project config (`1280x720`, `fire` input mapping).
-- `scenes/main.tscn` — Root scene isolating `CleanViewport` behind `MainHUD` + `CaptureStreamController`.
-- `scenes/world_scene.tscn` & `scripts/world_scene.gd` — Procedural 3D room/desk environments (`envA`/`envB`/`envC`) & `bottle`/`cup`/`cell phone` generators.
-- `scenes/batch_capture.tscn` & `scripts/batch_capture.gd` — Dedicated batch randomized clean `.jpg` exporter.
-- `scripts/capture_logic.gd` — Pure `CaptureLogic` naming, path resolution, and deterministic batch planner.
-- `scripts/capture_stream_controller.gd` — Interactive `F6`–`F11` capture controller + non-blocking TCP JPEG streamer.
-- `scripts/hud_logic.gd` & `scripts/hud.gd` — Pure HUD lock/hit/score state machine and sci-fi HUD renderer.
-- `scripts/headless_smoke.gd` — `SceneTree` headless verification script.
+- `assets/models/*.glb` (21 models) & `assets/textures/*.png` (9 textures) — Generated via `scripts/generate_assets.py`.
+- `assets/ui_theme.tres` — Tactical HUD theme with Thai-capable Windows `SystemFont`.
+- `scenes/prefabs/*.tscn` (22 prefabs) — Targets (`bottle`, `cup`, `cell_phone`), NYC buildings (`brownstone`, `brick_walkup`, `artdeco`, `skyscraper`), enterable `nyc_loft_room`, street/furniture props, cruising `nyc_taxi`, and articulated walking `pedestrian`.
+- `scenes/main_menu.tscn`, `scenes/pause_menu.tscn`, `scenes/nyc_city.tscn`, `scenes/test_lab.tscn` — Editable UI and playable scenes.
+- `scripts/player_controller.gd`, `scripts/city_generator.gd`, `scripts/nyc_world_controller.gd`, `scripts/test_lab_controller.gd`, `scripts/live_stream_bridge.gd`, `scripts/verify_all_scenes.gd`.
