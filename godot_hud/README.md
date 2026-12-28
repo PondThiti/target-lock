@@ -10,21 +10,24 @@ Real-time sci-fi tactical HUD + pre-game Main Menu + asset-backed New York City 
 
 - **Main Menu (`scenes/main_menu.tscn`, default `run/main_scene`)**: Tactical dark UI with Thai/English controls:
   - **เข้าเมือง New York (`scenes/nyc_city.tscn`)** — Baked editable Manhattan 5x5 city built from real Prefab `.tscn` instances (`assets/models/*.glb`, `assets/textures/*.png`).
+  - **ป้อมปราการ + ป้อมปืน Auto-Lock (`scenes/fortress.tscn`)** — Baked editable Fortress Defense arena built from 11 Fortress/Turret `.glb` models, 5 `.png` textures, and 11 Prefab `.tscn` scenes (`assets/models/fortress/`, `scenes/prefabs/fortress/`), featuring an **Autonomous Visual-Servoing Auto-Lock Turret (`scripts/auto_turret.gd`)** driven strictly by live YOLO26 detections from UDP `5005` (`MainHUD`), with visual layer-2 barrel/laser isolation so `CleanCamera` (`cull_mask=1`) never sees turret geometry.
   - **สร้างเมืองใหม่ (`Generate City & Play`)** — Choose Seed & Grid Size (`Compact 3x3`, `Standard 5x5`, `Large 7x7`) to generate and save a real `.tscn` via `scripts/city_generator.gd`.
   - **ห้องทดลอง (`scenes/test_lab.tscn`)** — Controlled `envA` / `envB` / `envC` room with shared FPS/Drone true mouse-look.
   - **ตั้งค่า (`scenes/settings_panel.tscn` + `SettingsManager` Autoload)** — Live sensitivity, movement speed, drone smoothness, zoom sensitivity, and Base FOV settings persisted to `user://settings.cfg` (accessible from Main Menu and `Esc` Pause Menu).
   - **ออกจากโปรแกรม (Quit)** — Clean exit.
-- **Strictly Clean YOLO26 Feed (`640x360`)**: Both `nyc_city.tscn` and `test_lab.tscn` maintain a dedicated `CleanFeedViewport` (`SubViewport`, `640x360`, shared `World3D`, zero `CanvasLayer`/HUD/menu nodes) synced every frame to `Player/CameraPivot/MainCamera` and streamed over TCP `127.0.0.1:5007` via `scripts/live_stream_bridge.gd`. `scenes/main.tscn` and `scenes/batch_capture.tscn` remain intact for dataset capture and `headless_smoke.gd`.
+- **Strictly Clean YOLO26 Feed (`640x360`)**: `nyc_city.tscn`, `fortress.tscn`, and `test_lab.tscn` maintain a dedicated `CleanFeedViewport` (`SubViewport`, `640x360`, shared `World3D`, zero `CanvasLayer`/HUD/menu nodes) streamed over TCP `127.0.0.1:5007` via `scripts/live_stream_bridge.gd`. In `fortress.tscn`, `AutoTurret` places all turret meshes/laser/muzzle FX on layer 2 while `OpticalCamera`/`CleanCamera` uses `cull_mask = 1` and exact co-located transform (`0.000m` parallax). `scenes/main.tscn` and `scenes/batch_capture.tscn` remain intact for dataset capture and `headless_smoke.gd`.
 
 ## Open & Run
 
 1. Open Godot 4 Project Manager -> **Import** -> select `godot_hud/project.godot`.
 2. Press **F5** (or run `godot --path godot_hud`) to open `res://scenes/main_menu.tscn`.
-3. Re-generate assets or re-bake the default Manhattan 5x5 scene anytime:
+3. Re-generate assets or re-bake Manhattan 5x5 / Fortress scenes anytime:
    ```powershell
    python scripts/generate_assets.py
+   python scripts/generate_fortress_assets.py
    godot --headless --path godot_hud --import
    godot --headless --path godot_hud --script res://scripts/bake_nyc_city.gd -- --seed 42 --size 5
+   godot --headless --path godot_hud --script res://scripts/bake_fortress.gd -- --seed 2026
    ```
 
 ## Batch Randomized Clean Dataset Export (`dataset/raw/`)
@@ -39,26 +42,28 @@ godot --path godot_hud res://scenes/batch_capture.tscn -- --count 300 --seed 42 
 |---|---|---|
 | Aim / Look | Move Mouse (no Right-Click needed) or Arrow keys | True captured mouse-look in both `FPS` and `DRONE` modes; auto-captures on entry & focus-in. |
 | Pause / Unlock | `Esc` (Pause Menu), `Tab` (quick cursor unlock), `Left-Click` (recapture) | `Esc` opens real Pause Menu (`Resume`, `Randomize`, `FPS/Drone`, `Settings`, `Main Menu`, `Quit`). Left-Click while unlocked recaptures without firing. |
-| Toggle FPS / Drone | `V` | `FPS`: grounded `CharacterBody3D` (`WASD`, `Shift` sprint, `Space` jump). `DRONE`: 6-DOF flight (`WASD`, `Space`/`E` up, `Ctrl`/`Q` down, `Shift` boost, mouse wheel FOV zoom `35°–100°`). |
+| Toggle FPS / Drone / Turret | `V` | NYC/Lab: toggles `FPS` <-> `DRONE`. Fortress: cycles `TURRET` -> `FPS` -> `DRONE` -> `TURRET`. |
+| Fortress Turret Controls | `T`, `F`, `C`, Mouse Wheel | `T`: Auto-Lock IBVS <-> Manual True Mouse-Look (0 RMB); `F`: Auto-Fire on Lock; `C`: Class filter (`ALL`/`BOTTLE`/`CUP`/`CELL PHONE`); Wheel: Optical FOV zoom (`22°–72°`). |
 | Fire `HIT` | `Left Click` (while captured) or `Enter` | While **LOCKED** (`conf >= 0.6` for `1.0 s`): `combo += 1`, `score += 100 * combo`, sends UDP `hit`. |
-| Teleport / Switch Env | `1`, `2`, `3` | NYC: `1` Loft Room, `2` Manhattan Sidewalk, `3` Low Drone Overlook. Test Lab: `1` `envA`, `2` `envB`, `3` `envC`. |
+| Teleport / Switch Env | `1`, `2`, `3` | NYC: `1` Loft Room, `2` Sidewalk, `3` Drone. Fortress: `1` Turret Seat, `2` Courtyard FPS, `3` Watchtower Drone. Test Lab: `1` `envA`, `2` `envB`, `3` `envC`. |
 | Randomize Props & NPCs | `R` | Randomizes loft/café target props and pedestrian held targets (`bottle`, `cup`, `cell phone`, ~20% empty). |
 | Toggle Stream | `F11` | Toggles local TCP JPEG stream (`127.0.0.1:5007`) to `bridge.main --source godot`. |
 
 ## Headless Verification
 
 ```powershell
+godot --headless --path godot_hud --script res://scripts/verify_fortress_turret.gd
 godot --headless --path godot_hud --script res://scripts/verify_settings.gd
 godot --headless --path godot_hud --script res://scripts/verify_all_scenes.gd
 godot --headless --path godot_hud --script res://scripts/headless_smoke.gd
 ```
 
-Expected outputs: `VERIFY_SETTINGS_PASS`, `VERIFY_ALL_SCENES_PASS`, and `PASS` (exit code `0`).
+Expected outputs: `VERIFY_FORTRESS_TURRET_PASS`, `VERIFY_SETTINGS_PASS`, `VERIFY_ALL_SCENES_PASS`, and `PASS` (exit code `0`).
 
 ## Key Files
 
-- `assets/models/*.glb` (21 models) & `assets/textures/*.png` (9 textures) — Generated via `scripts/generate_assets.py`.
+- `assets/models/*.glb` (21 NYC/target models) + `assets/models/fortress/*.glb` (11 Fortress/Turret models) & `assets/textures/*.png` (9 NYC) + `assets/textures/fortress/*.png` (5 Fortress) — Generated via `scripts/generate_assets.py` & `scripts/generate_fortress_assets.py`.
 - `assets/ui_theme.tres` — Tactical HUD theme with Thai-capable Windows `SystemFont`.
-- `scenes/prefabs/*.tscn` (22 prefabs) — Targets (`bottle`, `cup`, `cell_phone`), NYC buildings (`brownstone`, `brick_walkup`, `artdeco`, `skyscraper`), enterable `nyc_loft_room`, street/furniture props, cruising `nyc_taxi`, and articulated walking `pedestrian`.
-- `scenes/main_menu.tscn`, `scenes/pause_menu.tscn`, `scenes/settings_panel.tscn`, `scenes/nyc_city.tscn`, `scenes/test_lab.tscn` — Editable UI and playable scenes.
-- `scripts/settings_manager.gd`, `scripts/settings_panel.gd`, `scripts/player_controller.gd`, `scripts/city_generator.gd`, `scripts/nyc_world_controller.gd`, `scripts/test_lab_controller.gd`, `scripts/live_stream_bridge.gd`, `scripts/verify_settings.gd`, `scripts/verify_all_scenes.gd`.
+- `scenes/prefabs/*.tscn` (22 NYC/target prefabs) + `scenes/prefabs/fortress/*.tscn` (11 Fortress/Turret prefabs including `auto_turret`, `moving_target_rail`, walls, towers, gate, sandbags, crates, radar, APC, floodlight, target stand).
+- `scenes/main_menu.tscn`, `scenes/pause_menu.tscn`, `scenes/settings_panel.tscn`, `scenes/nyc_city.tscn`, `scenes/fortress.tscn`, `scenes/test_lab.tscn` — Editable UI and playable scenes.
+- `scripts/auto_turret.gd`, `scripts/fortress_generator.gd`, `scripts/fortress_world_controller.gd`, `scripts/moving_target_rail.gd`, `scripts/radar_spin.gd`, `scripts/settings_manager.gd`, `scripts/settings_panel.gd`, `scripts/player_controller.gd`, `scripts/city_generator.gd`, `scripts/live_stream_bridge.gd`, `scripts/verify_fortress_turret.gd`, `scripts/verify_settings.gd`, `scripts/verify_all_scenes.gd`.
