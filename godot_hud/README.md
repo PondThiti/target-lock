@@ -15,7 +15,8 @@ Real-time sci-fi tactical HUD + pre-game Main Menu + asset-backed New York City 
   - **ห้องทดลอง (`scenes/test_lab.tscn`)** — Controlled `envA` / `envB` / `envC` room with shared FPS/Drone true mouse-look.
   - **ตั้งค่า (`scenes/settings_panel.tscn` + `SettingsManager` Autoload)** — Live sensitivity, movement speed, drone smoothness, zoom sensitivity, and Base FOV settings persisted to `user://settings.cfg` (accessible from Main Menu and `Esc` Pause Menu).
   - **ออกจากโปรแกรม (Quit)** — Clean exit.
-- **Strictly Clean YOLO26 Feed (`640x360`)**: `nyc_city.tscn`, `fortress.tscn`, and `test_lab.tscn` maintain a dedicated `CleanFeedViewport` (`SubViewport`, `640x360`, shared `World3D`, zero `CanvasLayer`/HUD/menu nodes) streamed over TCP `127.0.0.1:5007` via `scripts/live_stream_bridge.gd`. In `fortress.tscn`, `AutoTurret` places all turret meshes/laser/muzzle FX on layer 2 while `OpticalCamera`/`CleanCamera` uses `cull_mask = 1` and exact co-located transform (`0.000m` parallax). `scenes/main.tscn` and `scenes/batch_capture.tscn` remain intact for dataset capture and `headless_smoke.gd`.
+- **Strictly Clean YOLO26 Feed (`640x360`)**: `nyc_city.tscn`, `fortress.tscn`, and `test_lab.tscn` maintain a dedicated `CleanFeedViewport` (`SubViewport`, `640x360`, shared `World3D`, zero `CanvasLayer`/HUD/menu nodes) streamed over TCP `127.0.0.1:5007` via `scripts/live_stream_bridge.gd`. Across all three playable scenes, `CleanCamera` (and `AutoTurret/OpticalCamera`) uses `cull_mask = 1` so Layer 2 turret meshes/laser/muzzle flash AND Layer 2 shatter debris shards/impact sparks/spawn rings (`scripts/shatter_vfx.gd`) NEVER appear in YOLO26 frames. `scenes/main.tscn` and `scenes/batch_capture.tscn` remain intact for dataset capture and `headless_smoke.gd`.
+- **Destructible Targets & 3.0s Random Respawn**: Real target prefabs (`bottle.tscn`, `cup.tscn`, `cell_phone.tscn`) include `scripts/target_destructible.gd` on physics layer 4 (`target_hit`). On `HIT` (manual Left-Click or Turret Auto-Fire), `scripts/target_respawn_manager.gd` resolves 3D raycast + locked-box Aim-Assist (with solid-wall LOS check), hides & disables the target immediately, spawns 8–12 Layer-2 shards + spark, tracks independent `3.0 s` cooldowns on HUD (`TARGETS SHATTERED`, `RESPAWN IN`, `SHATTERED` flash), and respawns random classes onto unoccupied world slots, moving rails, or empty-handed walking NPCs.
 
 ## Open & Run
 
@@ -52,13 +53,14 @@ godot --path godot_hud res://scenes/batch_capture.tscn -- --count 300 --seed 42 
 ## Headless Verification
 
 ```powershell
+godot --headless --path godot_hud --script res://scripts/verify_destructible_respawn.gd
 godot --headless --path godot_hud --script res://scripts/verify_fortress_turret.gd
 godot --headless --path godot_hud --script res://scripts/verify_settings.gd
 godot --headless --path godot_hud --script res://scripts/verify_all_scenes.gd
 godot --headless --path godot_hud --script res://scripts/headless_smoke.gd
 ```
 
-Expected outputs: `VERIFY_FORTRESS_TURRET_PASS`, `VERIFY_SETTINGS_PASS`, `VERIFY_ALL_SCENES_PASS`, and `PASS` (exit code `0`).
+Expected outputs: `VERIFY_DESTRUCTIBLE_RESPAWN_PASS`, `VERIFY_FORTRESS_TURRET_PASS`, `VERIFY_SETTINGS_PASS`, `VERIFY_ALL_SCENES_PASS`, and `PASS` (exit code `0`).
 
 ## Key Files
 
