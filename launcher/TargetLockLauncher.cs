@@ -2023,6 +2023,10 @@ namespace TargetLockLauncher
         {
             string hudDir = Path.Combine(projectRoot, "godot_hud");
             string args = "--path " + QuoteArg(hudDir);
+            if (_options.SelfTest)
+            {
+                args += " -- --auto-play";
+            }
             AppendLog("LAUNCHER", "Starting Godot 4: " + Path.GetFileName(godotExe) + " " + args);
 
             ProcessStartInfo psi = new ProcessStartInfo();

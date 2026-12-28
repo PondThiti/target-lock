@@ -1,0 +1,91 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Theme" path="res://assets/ui_theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/pause_menu.gd" id="2_script"]
+
+[node name="PauseMenu" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
+
+[node name="DimBackdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.72)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="CenterContainer/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.18, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "หยุดชั่วคราว // PAUSE MENU"
+horizontal_alignment = 1
+
+[node name="ModeInfoLabel" type="Label" parent="CenterContainer/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.84, 0.94, 1)
+theme_override_font_sizes/font_size = 14
+text = "โหมดกล้องปัจจุบัน: FPS  |  กด ESC เพื่อกลับเข้าเกม"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="CenterContainer/Card/Margin/VBox"]
+layout_mode = 2
+
+[node name="ResumeButton" type="Button" parent="CenterContainer/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "กลับเข้าเกม (Resume)"
+
+[node name="RandomizeButton" type="Button" parent="CenterContainer/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "สุ่มสิ่งของและ NPC ใหม่ (Randomize Props) [R]"
+
+[node name="ToggleModeButton" type="Button" parent="CenterContainer/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "สลับโหมด FPS / Drone [V]"
+
+[node name="MainMenuButton" type="Button" parent="CenterContainer/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "กลับหน้าหลัก (Main Menu)"
+
+[node name="QuitButton" type="Button" parent="CenterContainer/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.48, 0.48, 1)
+text = "ออกจากโปรแกรม (Quit)"

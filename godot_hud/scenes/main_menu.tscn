@@ -1,0 +1,183 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Theme" path="res://assets/ui_theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="2_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gen_panel"]
+bg_color = Color(0.05, 0.10, 0.17, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.15, 0.78, 0.94, 0.48)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 16.0
+content_margin_top = 14.0
+content_margin_right = 16.0
+content_margin_bottom = 14.0
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.05, 0.09, 1)
+
+[node name="TopAccentBar" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 4.0
+grow_horizontal = 2
+color = Color(0.16, 0.88, 1, 0.9)
+
+[node name="CenterWrap" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainCard" type="PanelContainer" parent="CenterWrap"]
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="CenterWrap/MainCard"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TitleLabel" type="Label" parent="CenterWrap/MainCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.18, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "TARGET-LOCK // YOLO26 LIVE SYSTEM"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterWrap/MainCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.82, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "Real-Time Target Detection (bottle · cup · cell phone)  |  Godot 4 NYC 3D + Bare ESP32"
+horizontal_alignment = 1
+
+[node name="HSeparatorTop" type="HSeparator" parent="CenterWrap/MainCard/VBox"]
+layout_mode = 2
+
+[node name="PlayNycButton" type="Button" parent="CenterWrap/MainCard/VBox"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "เข้าเมือง New York (Play New York City)"
+
+[node name="GeneratorPanel" type="PanelContainer" parent="CenterWrap/MainCard/VBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_gen_panel")
+
+[node name="GenVBox" type="VBoxContainer" parent="CenterWrap/MainCard/VBox/GeneratorPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GenHeaderLabel" type="Label" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.80, 0.24, 1)
+theme_override_font_sizes/font_size = 16
+text = "City Generator — สร้างเมือง New York จาก Prefabs จริง"
+
+[node name="SeedRow" type="HBoxContainer" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SeedLabel" type="Label" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+text = "City Seed:"
+
+[node name="SeedSpinBox" type="SpinBox" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 999999.0
+value = 42.0
+rounded = true
+
+[node name="RandomSeedButton" type="Button" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SeedRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "สุ่ม Seed"
+
+[node name="SizeRow" type="HBoxContainer" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SizeLabel" type="Label" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SizeRow"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+text = "City Size:"
+
+[node name="SizeOptionButton" type="OptionButton" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox/SizeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 1
+item_count = 3
+popup/item_0/text = "Compact 3x3"
+popup/item_0/id = 0
+popup/item_1/text = "Standard 5x5"
+popup/item_1/id = 1
+popup/item_2/text = "Large 7x7"
+popup/item_2/id = 2
+
+[node name="GenerateCityButton" type="Button" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "สร้างเมืองใหม่ (Generate City & Play)"
+
+[node name="GeneratorStatusLabel" type="Label" parent="CenterWrap/MainCard/VBox/GeneratorPanel/GenVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.84, 0.94, 1)
+theme_override_font_sizes/font_size = 13
+text = "พร้อมสร้างเมือง Manhattan 5x5 + ห้องพัก Loft + รถแท็กซี่ + NPC เดินถือเป้าหมาย"
+
+[node name="TestLabButton" type="Button" parent="CenterWrap/MainCard/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "ห้องทดลอง (Test Lab — envA / envB / envC Benchmark)"
+
+[node name="QuitButton" type="Button" parent="CenterWrap/MainCard/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.48, 0.48, 1)
+text = "ออกจากโปรแกรม (Quit)"
+
+[node name="HSeparatorBottom" type="HSeparator" parent="CenterWrap/MainCard/VBox"]
+layout_mode = 2
+
+[node name="ControlsLegendLabel" type="Label" parent="CenterWrap/MainCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.88, 0.96, 1)
+theme_override_font_sizes/font_size = 13
+text = "Controls: WASD Move | Mouse Look (ไม่ต้องคลิกขวา) | V: FPS/Drone | Left-Click: Fire/HIT | R: Randomize | 1/2/3: Teleport | Esc: Menu"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="StatusFooterLabel" type="Label" parent="CenterWrap/MainCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.46, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 12
+text = "NYC Map: READY  |  Test Lab: READY  |  Clean Feed: 640x360 TCP :5007  |  UDP :5005 / :5006"
+horizontal_alignment = 1

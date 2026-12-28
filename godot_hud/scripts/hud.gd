@@ -24,9 +24,12 @@ const COLOR_TEXT_MUTED := Color(0.55, 0.74, 0.84, 0.85)
 @export var target_host: String = "127.0.0.1"
 @export var target_port: int = 5006
 @export var transparent_backdrop: bool = false
+@export var space_fires_in_fps: bool = true
+@export var pause_menu_enabled: bool = false
 
 var status_banner: String = ""
 var mouse_captured: bool = true
+var input_blocked: bool = false
 var camera_mode_label: String = "FPS"
 var drone_mode_active: bool = false
 
@@ -72,6 +75,9 @@ func _is_mouse_currently_captured() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if input_blocked:
+		return
+
 	if event is InputEventMouseButton:
 		var mouse_ev: InputEventMouseButton = event
 		if mouse_ev.pressed and mouse_ev.button_index == MOUSE_BUTTON_LEFT:
@@ -84,16 +90,18 @@ func _input(event: InputEvent) -> void:
 		if not key_ev.pressed or key_ev.echo:
 			return
 		if key_ev.keycode == KEY_SPACE:
-			if not drone_mode_active:
+			if space_fires_in_fps and not drone_mode_active:
 				_fire_queued = true
 			return
 		if key_ev.keycode == KEY_ENTER or key_ev.keycode == KEY_KP_ENTER:
-			_fire_queued = true
+			if _is_mouse_currently_captured():
+				_fire_queued = true
 			return
 		return
 
-	if InputMap.has_action("fire") and event.is_action_pressed("fire", false):
-		_fire_queued = true
+	if space_fires_in_fps and InputMap.has_action("fire") and event.is_action_pressed("fire", false):
+		if _is_mouse_currently_captured():
+			_fire_queued = true
 
 
 func _process(delta: float) -> void:
@@ -418,9 +426,9 @@ func _draw_status_panels(vp: Vector2, font: Font) -> void:
 			COLOR_CYAN
 		)
 
-	# Tiny mouse-unlock hint shown ONLY when cursor is unlocked (MOUSE_MODE_VISIBLE).
-	if not _is_mouse_currently_captured():
-		var unlock_hint: String = "CLICK SCREEN TO LOCK MOUSE | ESC: UNLOCK"
+	# Tiny mouse-unlock hint shown ONLY when cursor is unlocked (MOUSE_MODE_VISIBLE) and not paused.
+	if not input_blocked and not _is_mouse_currently_captured():
+		var unlock_hint: String = "CLICK SCREEN TO LOCK MOUSE | ESC: MENU" if pause_menu_enabled else "CLICK SCREEN TO LOCK MOUSE | ESC: UNLOCK"
 		var uh_w: float = font.get_string_size(unlock_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		var pill_w: float = uh_w + 22.0
 		var pill_h: float = 24.0
@@ -438,12 +446,14 @@ func _draw_status_panels(vp: Vector2, font: Font) -> void:
 		)
 
 	# Bottom hint bar.
-	var hint: String = "[LEFT CLICK / SPACE] FIRE  |  [V] %s  |  [ESC/TAB] UNLOCK  |  LOCK: CONF >= 60%% FOR 1.00s  |  UDP :%d/:%d" % [
-		camera_mode_label, listen_port, target_port
+	var fire_hint: String = "[LEFT CLICK] FIRE" if not space_fires_in_fps else "[LEFT CLICK / SPACE] FIRE"
+	var esc_hint: String = "[ESC] MENU" if pause_menu_enabled else "[ESC/TAB] UNLOCK"
+	var hint: String = "%s  |  [V] %s  |  [R] RANDOM  |  [1/2/3] WARP  |  %s  |  LOCK: >= 60%% 1.00s  |  UDP :%d/:%d" % [
+		fire_hint, camera_mode_label, esc_hint, listen_port, target_port
 	]
 	if drone_mode_active:
-		hint = "[LEFT CLICK] FIRE  |  [WASD + SPACE/E UP + CTRL/Q DOWN] %s  |  [V] MODE  |  [ESC/TAB] UNLOCK  |  LOCK: >= 60%% 1.00s  |  UDP :%d/:%d" % [
-			camera_mode_label, listen_port, target_port
+		hint = "[LEFT CLICK] FIRE  |  [WASD + SPACE/E UP + CTRL/Q DOWN + WHEEL ZOOM] %s  |  [V] MODE  |  %s  |  UDP :%d/:%d" % [
+			camera_mode_label, esc_hint, listen_port, target_port
 		]
 	var hw: float = font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	draw_string(
